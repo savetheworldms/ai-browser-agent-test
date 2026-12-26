@@ -6,6 +6,7 @@ import { loadBits, type Publication, flags,guideIds,guideFiles,type VisitEvent,v
 const lang=document.documentElement.lang==='ru'?'ru':'en'
 const locale=lang==='ru'?'ru-RU':'en-US'
 const tr=translator(lang)
+const testPageLoads=tr('Test page loads','Загрузки страницы теста')
 const profiles=lang==='ru'?russianProfiles:englishProfiles
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const value=(id:string)=>el<HTMLSelectElement>(id).value
@@ -54,7 +55,7 @@ function render(data:Report) {
   target.append(node('p',goal.map(row=>sources[row.via]+' '+row.n).join('  ·  ')))
   renderVisits(data)
   text('period',stamp(from)+' — '+stamp(at)+tr(' UTC · by event time or test start time',' UTC · по времени событий или начала теста'))
-  metrics('funnel',{[tr('Started','Запущено')]:f.started,[tr('High fives','Дали пять')]:f.completed,[tr('Codes checked','Код проверили')]:f.verified,[tr('Completion rate','В действие')]:rate(f.completed,f.started),[tr('Verification rate','В проверку')]:rate(f.verified,f.completed)})
+  metrics('funnel',{[testPageLoads]:f.started,[tr('High fives','Дали пять')]:f.completed,[tr('Codes checked','Код проверили')]:f.verified,[tr('Completion rate','В действие')]:rate(f.completed,f.started),[tr('Verification rate','В проверку')]:rate(f.verified,f.completed)})
   metrics('invites',{[tr('Copied','Скопировали')]:i.sent,[tr('Opened','Открыли')]:i.opened,[tr('High fives','Дали пять')]:i.completed,[tr('Codes checked','Код проверили')]:i.verified})
   const sum=(c:string)=>breakdown.reduce((n,r)=>n+(r.channel===c?r.n:0),0)
   text('breakdown',`${buttons.ui} · ${sum('ui')}    WebMCP · ${sum('webmcp')}    ${tr('Latest 50 actions. Client and method filters apply only here.','Последние 50 действий. Фильтры клиента и способа применяются только здесь.')}`)
@@ -88,7 +89,7 @@ function render(data:Report) {
   metrics('lab-metrics',{[tr('Started','Запустили')]:totalBy('started'),[tr('Solved','Решили')]:totalBy('finished'),[tr('Solve rate','Доля решений')]:rate(totalBy('finished'),totalBy('started')),[tr('Verified source','Источник подтверждён')]:totalBy('agent'),[tr('Codes checked','Код проверили')]:totalBy('verified')})
   table('lab-groups',[tr('Task','Задание'),tr('Source','Вход'),tr('Starts','Старт'),tr('Solved','Решили'),tr('First try','Сразу'),tr('Code checks','Проверка кода'),tr('Verified agents','Подтв. агенты'),tr('Possible agents','Возможные')],groups.map(g=>[
     mission[g.task],entries[g.via],g.started,g.finished,g.first_try,g.verified,g.agent,g.hints]))
-  table('guide-outcomes',[tr('Cat test link tag','Метка ссылки на кота'),tr('HTML requests','Запросы HTML'),tr('Starts','Запуски'),tr('High fives','Дали пять'),tr('Codes checked','Проверили код'),tr('Verified agents','Подтв. агенты')],
+  table('guide-outcomes',[tr('Cat test link tag','Метка ссылки на кота'),tr('HTML requests','Запросы HTML'),testPageLoads,tr('High fives','Дали пять'),tr('Codes checked','Проверили код'),tr('Verified agents','Подтв. агенты')],
     data.articleLinks.map(row=>[sources[row.via],row.requests,row.started,row.finished,row.verified,row.agents]))
   table('guide-traffic',[tr('Resource','Ресурс'),tr('Client','Клиент'),tr('Requests','Запросы')],traffic.filter(t=>t.resource.startsWith('/guides')).map(t=>[t.resource,labels[t.request_class],t.n]))
   table('lab-traffic',[tr('Resource','Ресурс'),tr('Client','Клиент'),tr('Requests','Запросы')],traffic.filter(t=>!t.resource.startsWith('/guides')).map(t=>[t.resource,labels[t.request_class],t.n]))
@@ -118,7 +119,7 @@ function showOverview(r:Overview) {
     row.append(node('span',label),bar,node('b',fmt(count)))
     return row
   }))
-  const actions:Record<string,number>={[tr('Events recorded','Записано событий')]:r.events,[tr('Cat tests started','Запусков теста с котом')]:r.starts,
+  const actions:Record<string,number>={[tr('Events recorded','Записано событий')]:r.events,[testPageLoads]:r.starts,
     [tr('High fives','Хай-файвов')]:r.fives,[tr('Codes checked','Проверенных кодов')]:r.checked,[tr('Playground tasks solved','Решённых заданий в тренажёре')]:r.solved,[tr('Benchmarks completed','Завершённых бенчмарков')]:r.scored}
   el('overview-actions').replaceChildren(...Object.entries(actions).map(([label,count])=>{
     const row=document.createElement('div')
@@ -241,7 +242,7 @@ const names:Record<string,string>={anthropic:'Claude-Agent',claudebot:'ClaudeBot
   claudeuser:'Claude-User',openai:tr('ChatGPT · keys','ChatGPT · ключи'),gpt:'GPTBot',search:'OAI-SearchBot',user:'ChatGPT-User',
   apple:'Applebot',commoncrawl:'CCBot',perplexity:'PerplexityBot',perplexityuser:'Perplexity-User',
   ads:'OAI-AdsBot',google:'Googlebot',bing:'Bingbot'}
-const actionNames:Record<string,string>={bench_start:tr('Benchmark started','Начали бенчмарк'),bench_tool:tr('Beacon request','Запрос маяка'),bench_score:tr('Scored','Получили баллы'),page:tr('Page','Страница'),file:tr('File request','Запрос файла'),start:tr('Test started','Запуск'),high_five:tr('High fives','Дали пять'),
+const actionNames:Record<string,string>={bench_start:tr('Benchmark started','Начали бенчмарк'),bench_tool:tr('Beacon request','Запрос маяка'),bench_score:tr('Scored','Получили баллы'),page:tr('Page','Страница'),file:tr('File request','Запрос файла'),start:tr('Test initialized','Тест загружен'),high_five:tr('High fives','Дали пять'),
   practice_start:tr('Task started','Начали задание'),practice_pass:tr('Task solved','Решили задание'),practice_miss:tr('Task error','Ошибка в задании'),
   verified:tr('Code verified','Код проверен'),invalid:tr('Code not found','Код не найден'),invite:tr('Prompt copied','Скопировали задачу')}
 const pathNames:Record<string,string>={'/benchmark':tr('Benchmark','Бенчмарк'),'/benchmark/brief':tr('Brief','Справка'),'/developers':'API','/observatory':tr('Observatory','Статистика'),'/':tr('Cat','Кот'),'/guides':tr('Guides','Статьи'),'/playground':tr('Playground','Тренажёр'),'/playground/booking':tr('Flight','Рейс'),

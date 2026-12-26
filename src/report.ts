@@ -54,7 +54,7 @@ export async function summarize(db:D1Database, filters:{
       GROUP BY hour_utc,request_class ORDER BY hour_utc DESC`).bind(Math.floor(from/HOUR)*HOUR,hour,...(via?[via]:[])),
     db.prepare(`SELECT count(*) sent,count(opened) opened,count(done) completed,count(checked) verified FROM
       (SELECT i.id, max(r.started_at) opened, max(r.completed_at) done, max(r.first_verified_at) checked
-       FROM invitations i LEFT JOIN runs r ON r.invitation=i.id
+       FROM invitations i LEFT JOIN runs r ON r.invitation=i.id ${owner?'':"AND r.via!='owner'"}
        WHERE i.created_at>=? AND i.created_at<=? GROUP BY i.id)`).bind(from,at),
     db.prepare("SELECT provider,expires FROM directory WHERE expires>?").bind(at),
     db.prepare(`SELECT task,via,count(*) started,count(completed_at) finished,count(first_verified_at) verified,

@@ -103,7 +103,7 @@ export function admin(lang:Language='en') {
 <p>${tr('One visitor can make several visits. We flag possible agents based on the client name or a WebMCP call.','Один посетитель может оставить несколько визитов. Возможного агента определяем по имени клиента или вызову WebMCP.')}</p></section>
 <section class="panel"><h2>${tr('What visitors did','Что делали')}</h2>
 <div id="overview-actions"></div>
-<p>${tr('We count tests and results by start time. To credit an agent with a high five, we verify the source of that action.','Запуски и результаты считаем по времени начала теста. Для подтверждения агента проверяем источник самого действия.')}</p></section>
+<p>${tr('A new test usually loads automatically when the page opens. No click is required. We verify the source of each high five before crediting an agent.','Новый тест обычно загружается автоматически при открытии страницы. Нажимать кнопку для этого не нужно. Чтобы засчитать хай-файв агенту, проверяем источник действия.')}</p></section>
 </div></div>
 <p class="overview-note">${icon('shield')}<span>${tr('These totals are public and exclude tests marked as owner activity. Only the owner can see individual visits.','Сводка доступна всем. Тесты с меткой владельца исключены. Подробности визитов доступны владельцу после входа.')}</span></p>
 </div>
@@ -175,5 +175,5 @@ export function admin(lang:Language='en') {
 <section class="panel"><h2>${tr('Agent playground','Тренажёр агентов')}</h2><p>${tr('Tasks in the selected period. A task starts when a visitor enters or submits an answer. A tag alone cannot verify the source. The source filter applies to the main test.','Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.')}</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>${tr('Page and data requests','Обращения к страницам и данным')}</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=8"><script defer src="/assets/admin.js?v=9"></script>',lang)
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=8"><script defer src="/assets/admin.js?v=10"></script>',lang)
 }
