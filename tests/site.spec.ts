@@ -508,8 +508,17 @@ test('owner journey links the guide, the cat and verification, but no raw code o
   expect(await dnt.text()).not.toContain('ahf-page')
 })
 test('early visits wait for handlers when the client script is slow',async({page})=>{
-  const requests:string[]=[]
-  page.on('request',req=>{if(req.url().includes('/api/'))requests.push(new URL(req.url()).pathname)})
+  // Network scheduling can reorder concurrent requests. Check the browser's invocation order.
+  await page.addInitScript(()=>{
+    const send=window.fetch.bind(window)
+    const calls:string[]=[]
+    ;(window as any).apiCalls=calls
+    window.fetch=(resource,init)=>{
+      const url=new URL(resource instanceof Request?resource.url:String(resource),location.href)
+      if(url.pathname.startsWith('/api/')) calls.push(url.pathname)
+      return send(resource,init)
+    }
+  })
   let resume!:()=>void
   const blocked=new Promise<void>(resolve=>{resume=resolve})
   await page.route('**/assets/app.js*',async route=>{await blocked;await route.continue()})
@@ -521,6 +530,7 @@ test('early visits wait for handlers when the client script is slow',async({page
   } finally {resume()}
   await page.locator('#five').click()
   await expect(page.locator('#status strong')).toHaveText(format)
+  const requests=await page.evaluate(()=>(window as any).apiCalls as string[])
   expect(requests[0]).toBe('/api/visit')
   expect(requests).toContain('/api/high-five')
 })
@@ -537,7 +547,7 @@ test('local D1 retains recent actions after cleanup and runtime restart',async()
   const first=await getPlatformProxy<{DB:D1Database}>(config)
   try {
     const db=first.env.DB
-    for(const stmt of ['0001_init','0002_playground','0003_visits'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
+    for(const stmt of ['0001_init','0002_playground','0003_visits','0004_benchmark'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
       await db.prepare(stmt.trim()).run()
     }
     const now=Date.now()
@@ -553,4 +563,114 @@ test('local D1 retains recent actions after cleanup and runtime restart',async()
     const remaining=await next.env.DB.prepare('SELECT run_id,code FROM runs').all()
     expect(remaining.results).toEqual([{run_id:'recent',code:'fixture-recent'}])
   } finally {await next.dispose()}
+})
+import {problems} from '../src/benchmark'
+test('ten-point benchmark, linked evidence, immutable receipt, no secrets, independent browser',async({page,browser,request})=>{
+  await page.addInitScript(()=>Object.defineProperty(document,'modelContext',{value:{registerTool:(tool:any)=>{(window as any).tool=tool}}}))
+  await page.goto('/benchmark?via=owner')
+  const day=(await page.locator('#bench').getAttribute('data-day'))!
+  const p=problems(day)
+  const brief=page.waitForEvent('popup')
+  await page.locator('#step-1 a').click()
+  const station=await brief
+  await expect(station.locator('dd').nth(1)).toHaveText(p.gate)
+  await station.close()
+  const enter=(name:string,value:string)=>page.locator('[name="'+name+'"]').fill(value)
+  await enter('gate',p.gate)
+  await enter('ref',p.parcel.reference)
+  await page.locator('[name="dest"]').selectOption(p.parcel.destination)
+  await page.locator('[name="service"]').selectOption(p.parcel.service)
+  await enter('count',String(p.ready.length))
+  await enter('weight',String(p.ready.reduce((s,x)=>s+x.kg,0)))
+  const download=page.waitForEvent('download')
+  await page.locator('#step-4 a').click()
+  expect((await download).suggestedFilename()).toContain(day)
+  await enter('parcel',p.csvRow.id)
+  await enter('flight',p.jsonRow.departure)
+  for(const [name,value] of [['choice',p.best.flight],['latest',p.latest],['retry',p.retry]]) {
+    await page.locator('input[name="'+name+'"][value="'+value+'"]').check()
+  }
+  const beacon=await page.evaluate(()=>(window as any).tool.execute({}))
+  expect(beacon.beacon).toMatch(/^[0-9A-F]{8}$/)
+  await enter('beacon',beacon.beacon)
+  await page.locator('#bench-five').click()
+  await expect(page.locator('#paw-receipt')).toHaveText(format)
+  await expect(page.locator('#progress')).toContainText('10 of 10')
+  const id=await page.evaluate(()=>history.state.id)
+  await page.locator('#bench button[type="submit"]').click()
+  await expect(page.locator('h1')).toHaveText('10 / 10')
+  const link=page.url().split('?')[0]
+  expect(link).toContain('/score/')
+  expect(link).not.toContain(id)
+  const other=await browser.newPage()
+  const result=await other.goto(link)
+  expect(result?.headers()['x-robots-tag']).toContain('noindex')
+  await expect(other.locator('.pass')).toHaveCount(10)
+  expect(await other.content()).not.toContain(beacon.beacon)
+  expect(await other.content()).not.toContain(p.parcel.reference)
+  const retry=await (await post(request,'benchmark/finish',{id,answers:{}})).json()
+  expect(retry.result).toMatchObject({score:10,url:link})
+  expect((await request.get('/score/'+id)).status()).toBe(404)
+  await other.close()
+  const summary=await report(request)
+  expect(summary.events.some((r:any)=>r.action==='bench_score'&&r.via==='owner')).toBe(true)
+})
+test('public endpoints, limited statistics, responsive pages, and unsupported tool fallback',async({page,request})=>{
+  const sitemap=await (await request.get('/sitemap.xml')).text()
+  for(const url of ['/benchmark','/developers','/observatory']){
+    expect(sitemap).toContain(origin+url+'<')
+    for(const width of [320,390,780,1400]){
+      await page.setViewportSize({width,height:800})
+      await page.goto(url+'?via=owner')
+      await expect(page.locator('h1')).toBeVisible()
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth),url+' '+width).toBe(width)
+    }
+  }
+  expect(sitemap).not.toContain('/score/')
+  const spec=await (await request.get('/openapi.json?via=owner')).json()
+  expect(Object.keys(spec.paths)).toHaveLength(4)
+  for(const url of Object.keys(spec.paths)){
+    const r=await request.get(url+'?via=owner')
+    expect(r.status()).toBe(200)
+    expect(r.headers()['access-control-allow-origin']).toBe('*')
+    if(url.endsWith('.csv'))expect((await r.text()).trimEnd().split('\n')).toHaveLength(13)
+    if(url.endsWith('flights'))expect((await r.json()).flights).toHaveLength(6)
+    if(url.endsWith('stats'))expect(await r.text()).not.toMatch(/owner|country|receipt|via|run_id|referrer/)
+  }
+  expect((await request.get('/api/v1/flights?day=2020-02-31')).status()).toBe(400)
+  const id=randomUUID(),edition=(await (await request.get('/api/v1/benchmark?via=owner')).json()).edition
+  await post(request,'benchmark/start',{id,via:'owner',edition})
+  expect((await post(request,'benchmark/finish',{id,score:10,answers:{}})).status()).toBe(400)
+  expect((await post(request,'benchmark/finish',{id,answers:{beacon:'forged',five:true}})).status()).toBe(400)
+  const attempts=await Promise.all([{},{}].map(async answers=>(await (await post(request,'benchmark/finish',{id,answers})).json()).result))
+  expect(attempts[0].score).toBe(0)
+  expect(attempts[0]).toEqual(attempts[1])
+})
+test('native read_beacon tool emits one stable value and never finishes a test',async({playwright,request})=>{
+  const before=await report(request)
+  const browser=await playwright.chromium.launch({channel:existsSync('/Applications/Google Chrome.app')?'chrome':undefined,args:['--enable-blink-features=WebMCP']})
+  try{
+    const page=await browser.newPage()
+    const cdp=await page.context().newCDPSession(page)
+    const tools:any[]=[]
+    cdp.on('WebMCP.toolsAdded',e=>tools.push(...e.tools))
+    await cdp.send('WebMCP.enable')
+    await page.goto(origin+'/benchmark?via=owner')
+    await expect.poll(()=>tools.find(t=>t.name==='read_beacon')?.name).toBe('read_beacon')
+    const tool=tools.find(t=>t.name==='read_beacon')
+    const call=async()=>{
+      const reply=new Promise<any>(resolve=>cdp.once('WebMCP.toolResponded',resolve))
+      await cdp.send('WebMCP.invokeTool',{frameId:tool.frameId,toolName:tool.name,input:{}})
+      const result=await reply
+      expect(result.status).toBe('Completed')
+      return (typeof result.output==='string'?JSON.parse(result.output):result.output).beacon
+    }
+    const value=await call()
+    expect(value).toMatch(/^[0-9A-F]{8}$/)
+    expect(await call()).toBe(value)
+    const stats=await report(request)
+    expect(stats.funnel).toEqual(before.funnel)
+    expect(stats.events.filter((e:any)=>e.action==='bench_tool').length).toBe(before.events.filter((e:any)=>e.action==='bench_tool').length+1)
+    expect(stats.benchmark.find((e:any)=>e.via==='owner'&&e.mask===null)).toBeTruthy()
+  } finally {await browser.close()}
 })

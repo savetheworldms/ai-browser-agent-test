@@ -27,6 +27,12 @@ function index(origin:string,via:Entry) {
 
 > Free browser automation practice with fictional data, no sign-in and no purchases. The tests issue verifiable codes for successful submissions. Reading any page or dataset is passive.
 
+## Browser agent benchmark and public resources
+
+- [Daily ten-skill benchmark](${origin}/benchmark${owner}): A voluntary browser test that returns a shareable score. The final high five is optional.
+- [Public API](${origin}/developers${owner}): Read-only datasets and OpenAPI schema.
+- [Agent observatory](${origin}/observatory${owner}): Aggregates for seven complete UTC days.
+
 ## Browser tests
 
 - [Single interaction](${origin}/${owner}): A button or optional WebMCP high five.

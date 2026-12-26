@@ -11,7 +11,7 @@ export type RepoGuideId=`github_${'fares'|'csv'|'updates'|'retry'}`
 export const repoTag=(id:GuideId)=>id.replace(/^guide_/,'github_') as RepoGuideId
 export const guideTags=['guides','github_guides',...guideIds,...guideIds.map(repoTag)] as const
 export const isGuideTag=(via:string)=>guideTags.some(t=>t===via)
-export const vias = ['github','prompt','owner','unmarked','playground',...guideTags] as const
+export const vias = ['github','prompt','owner','unmarked','playground','benchmark','community','catalogue','release',...guideTags] as const
 export const groups = ['github','search','ai','other','none'] as const
 export const channels = ['ui','webmcp'] as const
 export const kinds = ['unknown','human_likely','automation_likely','crawler','fetcher','agent_hint','agent_verified'] as const
@@ -31,6 +31,7 @@ export interface Report {
   eventPage:number
   eventCount:number
   evidenceCounts:{kind:Kind;service:string;evidence:string;n:number;pages:number;files:number;fives:number}[]
+  benchmark:{via:Entry;mask:number|null;n:number}[]
   practice:PracticeReport
   articleLinks:{via:Via;requests:number;started:number;finished:number;verified:number;agents:number}[]
   local: boolean; at: number; from: number; hour: number; directory: number|null
@@ -64,6 +65,7 @@ export interface PracticeReport {
 
 export function sourceLabel(via:Via) {
   const names:Partial<Record<Via,string>>={github:'GitHub · README',prompt:'Промпт',unmarked:'Без метки',
+    benchmark:'Бенчмарк',community:'Сообщество',catalogue:'Каталог WebMCP',release:'Релиз GitHub',
     owner:'Владелец',playground:'Тренажёр',guides:'Сайт · Статьи',github_guides:'GitHub · Статьи'}
   const id=guideIds.find(key=>via===key||via===repoTag(key))
   if(id) return (via===id?'Сайт · ':'GitHub · ')+guideFiles[id].label

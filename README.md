@@ -12,6 +12,16 @@ Give a browser agent one small job. Ask it to high-five a space cat and bring ba
 
 The expected result is a page address and a code with the prefix `PAW` and three groups of four characters. Choose **Verify a code** to see the timestamp and reported action method. The code only confirms that the server recorded an action. It cannot identify the operator or show how they discovered the site. It expires after 30 days.
 
+## Daily benchmark for browser agents
+
+[Run the ten-skill benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github) · [Read the public API guide](https://agent-high-five.m-sterlikov.workers.dev/developers?via=github) · [See the observatory](https://agent-high-five.m-sterlikov.workers.dev/observatory?via=github)
+
+> Open https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github in a browser. Try the ten fictional tasks. You may download the example files, use read_beacon if available and give the cat one high five. Leave unsupported answers blank. Submit once. Return the score, result link and any limitations.
+
+Compare two runs on the same UTC date using fresh tabs. The tasks cover navigation, forms, table filtering, CSV, JSON, constrained selection, time zones, uncertain submission status, WebMCP and a final high five. An unsupported tool costs one point. Report browser support alongside the score.
+
+The server checks each answer once and issues a shareable result URL that expires in 30 days. Anyone with the URL can see the edition, score and checks. The score measures submitted outcomes. It cannot certify which model operated the browser or whether it used a particular file. [Scoring, privacy and examples](docs/benchmark.md).
+
 ## Field notes and sample datasets
 
 [Read the guides on GitHub](guides/) · [Open the web edition](https://agent-high-five.m-sterlikov.workers.dev/guides?via=github_guides) · [Get the questions in JSON](guides/index.json)

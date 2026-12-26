@@ -64,7 +64,7 @@ if(page) {
     if(e.defaultPrevented||e.button!==0||e.ctrlKey||e.shiftKey||e.metaKey||e.altKey) return
     const a=e.target instanceof Element?e.target.closest<HTMLAnchorElement>('a[href]'):null
     if(!a||a.origin!==location.origin||!(a.hasAttribute('download')||a.pathname==='/playground/cargo.csv')) return
-    if(!/^\/(?:guides|playground)\/[a-z0-9./-]+\.(csv|json)$/.test(a.pathname)) return
+    if(!/^\/(?:guides|playground|api\/v1)\/[a-z0-9./-]+\.(csv|json)$/.test(a.pathname)) return
     e.preventDefault()
     const href=a.href
     try {

@@ -1,3 +1,5 @@
+import {discovery,landing} from './discovery'
+import {handleBench} from './benchmark'
 import {publishedPaths} from './guide-content'
 import {practicePage,practiceStart,practiceCheck,practiceSubmit,labPaths} from './practice'
 import { content,json,Invalid,bad,readBody,keys,uuid,pick,freshCode } from './http'
@@ -56,13 +58,17 @@ async function handle(req:Request,env:Env) {
       const page=await practicePage(req,db,publicOrigin,local,ip,now,env.ASSETS)
       if(page) return page
     }
+    if(path.startsWith('/benchmark')||path.startsWith('/score/')||path.startsWith('/api/v1/')||landing.includes(path)||path==='/openapi.json') {
+      const result=await discovery(req,db,publicOrigin,ip,now)
+      if(result) return result
+    }
     if(path==='/admin') return content(head?null:admin(),'text/html',true)
     if(path==='/privacy') return content(head?null:privacy())
     if(!head&&(path==='/robots.txt'||path==='/sitemap.xml')) {
       await record(db,req,ip,now,'file',path,pick(q.get('via')??'',vias,'unmarked'))
     }
-    if(path==='/robots.txt') return content(head?null:`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${publicOrigin}/sitemap.xml\n`,'text/plain')
-    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths,...publishedPaths].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
+    if(path==='/robots.txt') return content(head?null:`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nAllow: /api/v1/\nDisallow: /score/\nSitemap: ${publicOrigin}/sitemap.xml\n`,'text/plain')
+    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths,...publishedPaths,...landing].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
     if((path==='/api/admin/summary'&&!head)||refresh) {
       const token=env.ADMIN_TOKEN
       const auth=req.headers.get('Authorization')??''
@@ -89,11 +95,13 @@ async function handle(req:Request,env:Env) {
     if(!path.startsWith('/api/')) return env.ASSETS.fetch(req)
   }
   const limits:Record<string,RateLimit>={'/api/runs':env.STARTS,'/api/high-five':env.ACTIONS,'/api/verify':env.CHECKS,'/api/invites':env.INVITES,
+    '/api/benchmark/start':env.STARTS,'/api/benchmark/beacon':env.ACTIONS,'/api/benchmark/finish':env.ACTIONS,
     '/api/playground/start':env.STARTS,'/api/playground/submit':env.ACTIONS}
   if(method!=='POST'||!Object.hasOwn(limits,path)) return json({error:'not_found',message:'Not found.'},404)
   if(req.headers.get('Origin')!==origin) return forbidden()
   if(!(await limits[path].limit({key})).success) return tooMany()
   const body=await readBody(req)
+  if(path.startsWith('/api/benchmark/')) return handleBench(path,db,req,body,ip,now)
   if(path==='/api/playground/start') return practiceStart(db,body,now,req,ip)
   if(path==='/api/playground/submit') return practiceSubmit(db,body,req,ip,now)
   if(path==='/api/verify') {

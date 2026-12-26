@@ -15,13 +15,13 @@ export function icon(name:keyof typeof paths) {
 export const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
 export function shell(title:string,body:string,extra='',lang='en') {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=3">${extra}</head><body>${body}</body></html>`
+<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=4">${extra}</head><body>${body}</body></html>`
 }
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
 export function home(origin:string,local:boolean,owner=false,token='') {
   const verify=/^[A-Za-z0-9_-]{20,128}$/.test(token)?`<meta name="google-site-verification" content="${token}">`:''
   return shell('AI Browser Agent Test — High Five a Cat',`
-<header>${owner?brand.replace('href="/"','href="/?via=owner"'):brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
+<header>${owner?brand.replace('href="/"','href="/?via=owner"'):brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/benchmark?via=${owner?'owner':'home'}">Benchmark</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
 <main data-origin="${origin}" data-local="${local}">
 <section class="hero">
 <h1>Can your AI agent <br><span>high-five</span> a cat?</h1>
@@ -31,7 +31,7 @@ ${cat}
 <div class="buttons"><button id="five" class="primary" disabled>${icon('hand')}<span>High five</span></button>
 <button id="prompt" disabled>${icon('copy')}<span>Copy test prompt</span></button></div>
 <p class="hint">No login. No purchase. One action per test.</p>
-<a class="more-tasks" href="/playground?via=${owner?'owner':'home'}">Try three daily missions ${icon('arrow')}</a>
+<a class="more-tasks" href="/playground?via=${owner?'owner':'home'}">Daily missions</a> <a class="more-tasks" href="/benchmark?via=${owner?'owner':'home'}">10-skill benchmark ${icon('arrow')}</a>
 <noscript><p>This test needs an interactive browser with JavaScript enabled.</p></noscript>
 </div>
 <div id="status" role="status" aria-live="polite"></div>
@@ -53,7 +53,8 @@ ${cat}
 <ol><li><b>Copy the prompt</b><p>Paste it into a browser agent. Opening this page alone never creates a code.</p></li>
 <li><b>Give a high five</b><p>Your agent presses the button or uses the WebMCP tool. The server records one action and issues a fresh code.</p></li>
 <li><b>Check the result</b><p>Enter the returned code here, even on another device. You’ll see the time and reported method of the action.</p></li></ol>
-<p class="note-link"><a href="/guides?via=${owner?'owner':'home'}">Explore four browser agent field notes ${icon('arrow')}</a></p>
+<p class="note-link"><a href="/benchmark?via=${owner?'owner':'home'}">Try ten skills and get a shareable score ${icon('arrow')}</a></p>
+<p class="note-link"><a href="/observatory${owner?'?via=owner':''}">Observatory</a> · <a href="/developers${owner?'?via=owner':''}">Public API</a> · <a href="/guides?via=${owner?'owner':'home'}">Explore four browser agent field notes ${icon('arrow')}</a></p>
 </section></main>
 <dialog id="instructions" aria-labelledby="dialog-title">
 <button class="close" aria-label="Close">${icon('close')}</button><h2 id="dialog-title">Test prompt</h2>
@@ -73,6 +74,7 @@ export function privacy() {
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
 <p>Giving a high five records a code, time, reported method, client category, provider if known and how we classified it. We briefly use browser headers and network addresses to limit requests and check whether an action came from a supported agent browser. Our application does not store raw IPs, browser headers, full referral URLs or conversations.</p>
 <h2>Playground</h2><p>We count requests for articles, example files and practice pages. Links can carry a short source label for a guide or its GitHub edition. These labels do not identify individual readers. A mission starts when you first edit or submit its form. We keep its random ID, date, task, entry category, start time, number of mistakes and completion details. The application checks your answers without saving the submitted values. Use only the fictional data shown. This tab can remember which missions you passed today.</p>
+<h2>Benchmark and public statistics</h2><p>The benchmark stores a random attempt ID, edition, source label, timing, a random beacon if requested, and pass or miss for each check. Submitted answers are graded without being retained. Results expire after 30 days. Anyone with a result link can see the score and checks. Do not share links you want to keep private. The observatory publishes seven complete UTC days of grouped counts, excluding marked owner tests. Small counts are suppressed. The observatory and its statistics endpoint do not add visit events.</p>
 <h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method, or the mission name and edition for a playground code. When you compare replies, your browser sends only the extracted LAB codes for verification. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
 <h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations, activity histories and page counts older than 30 days in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
 <a href="/">Back to the test</a></main>${footer}`)
@@ -86,7 +88,7 @@ export function admin() {
 <div id="data" hidden>
 <div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
 <div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option></select></label>
-<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option>${guideTags.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
+<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="benchmark">Бенчмарк</option><option value="community">Сообщество</option><option value="catalogue">Каталог</option><option value="release">Релиз GitHub</option>${guideTags.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
 <label><input type="checkbox" id="owner"> Свои тесты</label>
 <label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
 <section class="panel target" id="target"></section>
@@ -102,9 +104,11 @@ export function admin() {
 <p>Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.</p>
 <div id="directory-list" class="scroll"></div></details>
 </section>
-<section class="panel"><div class="line"><h2>Маршруты</h2><label>Событие<select id="route-event"><option value="">Любое</option><option value="file">Файл</option><option value="high_five">Дали пять</option><option value="practice_pass">Решили задание</option><option value="verified">Проверили код</option><option value="tool">Вызвали WebMCP</option></select></label></div>
+<section class="panel"><div class="line"><h2>Маршруты</h2><label>Событие<select id="route-event"><option value="">Любое</option><option value="file">Файл</option><option value="high_five">Дали пять</option><option value="practice_pass">Решили задание</option><option value="verified">Проверили код</option><option value="bench_score">Получили баллы</option><option value="tool">Вызвали WebMCP</option></select></label></div>
 <p id="route-total"></p><div id="routes"></div></section>
 <section class="panel"><h2>WebMCP</h2><div class="metrics" id="web-metrics"></div><p>Первые четыре числа показывают страницы по сигналам браузера. Последнее показывает успешные действия через заявленный канал. Учтены визиты выбранной категории из списка выше. Оба сигнала можно имитировать.</p></section>
+<section class="panel"><h2>Бенчмарк · 10 навыков</h2><p>Все источники за выбранный период по времени начала. Пустой ответ и недоступный WebMCP дают ноль за задание.</p>
+<div class="metrics" id="bench-metrics"></div><details><summary>Результаты по навыкам</summary><div id="bench-skills" class="scroll"></div></details><details><summary>Источники запусков</summary><div id="bench-via" class="scroll"></div></details></section>
 <section class="panel"><h2>Воронка тестов</h2><div class="metrics" id="funnel"></div></section>
 <section class="panel"><h2>Приглашения</h2><p>По времени копирования, для всех источников. Одно приглашение учитывается один раз на каждом этапе.</p><div class="metrics" id="invites"></div></section>
 <section class="panel"><div class="line"><h2>Кто дал пять</h2>
@@ -119,5 +123,5 @@ export function admin() {
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=4"><script defer src="/assets/admin.js?v=4"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=4"><script defer src="/assets/admin.js?v=5"></script>','ru')
 }

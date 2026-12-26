@@ -48,7 +48,7 @@ describe('provider evidence',()=>{
 // Exercise the same migrations and SQL as D1 against a private SQLite database.
 function database() {
   const sql=new DatabaseSync(':memory:')
-  sql.exec(['0001_init','0002_playground','0003_visits'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
+  sql.exec(['0001_init','0002_playground','0003_visits','0004_benchmark'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
   const db={
     prepare(query:string){
       const statement=sql.prepare(query)
@@ -325,4 +325,50 @@ test('server evidence covers older events even when the route view is paged',asy
   expect(older.events.length).toBe(3)
   expect(older.events.at(-1)!.at).toBeLessThan(latest.events[0].at)
   expect(older.evidenceCounts).toEqual([{kind:'crawler',service:'Googlebot',evidence:'verified_ip',n:503,pages:503,files:0,fives:0}])
+})
+import {mark,problems,lookup} from '../src/benchmark'
+import {statistics} from '../src/observatory'
+import {home} from '../src/pages'
+test('daily benchmark has ten independent points, no credit for a forged tool or missing high five',()=>{
+  for(let i=0;i<365;i++){
+    const d=edition(now+i*DAY),p=problems(d)
+    const input={gate:p.gate,ref:p.parcel.reference,dest:p.parcel.destination,service:p.parcel.service,
+      count:String(p.ready.length),weight:String(p.ready.reduce((s,v)=>s+v.kg,0)),parcel:p.csvRow.id,
+      flight:p.jsonRow.departure,choice:p.best.flight,latest:p.latest,retry:p.retry,beacon:'EXAMPLE'}
+    expect(mark(d,input,'EXAMPLE',true)).toBe(1023)
+    expect(mark(d,input,null,false)).toBe(255)
+    expect(mark(d,{},null,false)).toBe(0)
+    expect(()=>mark(d,{...input,score:10},null,false)).toThrow()
+  }
+})
+test('observatory suppresses small cells, excludes today and owner, and never returns raw records',async()=>{
+  const {db,sql}=database()
+  const at=Math.floor(now/DAY)*DAY
+  const add=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence)
+    VALUES(?, 'secret-session',?,?,'none','US','/','page','crawler','other',?,'verified_ip')`)
+  for(let i=0;i<16;i++) add.run('e'+i,i>12?at:at-1000,i===12?'owner':'github',i<8?'Googlebot':'bingbot')
+  const insert=sql.prepare(`INSERT INTO benchmarks(id,via,edition,started,finished,mask,receipt) VALUES(?,?,?,?,?,?,?)`)
+  for(let i=0;i<12;i++)insert.run('b'+i,i===11?'owner':'github',edition(at-DAY),at-2000,i===10?at:at-1,1021,'private-code'+i)
+  const data=await statistics(db,now)
+  expect(data.days).toHaveLength(7)
+  expect(data.days.at(-1)?.events).toBe(10)
+  expect(data.days[0].events).toBeNull()
+  expect(data.confirmedRequests).toEqual([{service:'Googlebot',type:'crawler',events:5}])
+  expect(data.benchmarks).toBe(10)
+  expect(data.difficulty[0]).toEqual({skill:'Fill a form',missedPercent:100})
+  expect(JSON.stringify(data)).not.toMatch(/secret-session|private-code|bingbot|receipt|visit_id/)
+  expect(await statistics(db,now)).toEqual(data)
+  expect((await statistics(db,now+9*DAY)).difficulty).toEqual([])
+})
+test('benchmark result expiry and site-specific Google tag',async()=>{
+  const {db,sql}=database()
+  const id=crypto.randomUUID()
+  sql.prepare("INSERT INTO benchmarks(id,via,edition,started,finished,mask,receipt) VALUES('private','owner',?,?,?,?,?)")
+    .run(edition(now),now-300,now,1023,id)
+  expect((await lookup(db,id,'https://test.example',now))?.score).toBe(10)
+  expect(await lookup(db,id,'https://test.example',now+TTL)).toBeNull()
+  await cleanup(db,now+TTL)
+  expect(sql.prepare('SELECT * FROM benchmarks').all()).toHaveLength(0)
+  expect(home('https://test.example',false,false,'X'.repeat(30))).toContain('google-site-verification')
+  expect(home('https://test.example',false,false,'"><script>')).not.toContain('google-site-verification')
 })

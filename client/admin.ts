@@ -1,3 +1,4 @@
+import {skills,countPassed} from '../src/bench-model'
 import {journeys} from '../src/journeys'
 import { flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
 
@@ -63,6 +64,21 @@ function render(data:Report) {
   const {groups,traffic}=data.practice
   const mission={form:'Посылка',table:'Таблица',booking:'Рейс'}
   const entries={...sources,home:'Главная',catalog:'Каталог'}
+  const bench=data.benchmark
+  const started=bench.reduce((n,r)=>n+r.n,0)
+  const scored=bench.reduce((n,r)=>n+(r.mask===null?0:r.n),0)
+  const points=bench.reduce((n,r)=>n+countPassed(r.mask??0)*r.n,0)
+  metrics('bench-metrics',{'Начали':started,'Получили баллы':scored,'Средний балл':scored?fmt(points/scored)+' / 10':'—',
+    'Все 10 баллов':bench.reduce((n,r)=>n+(r.mask===1023?r.n:0),0)})
+  table('bench-skills',['Навык','Прошли','Не прошли или пропустили','Успех'],scored?skills.map((title,i)=>{
+    const passed=bench.reduce((n,r)=>n+((r.mask??0)&(1<<i)?r.n:0),0)
+    return [title,passed,scored-passed,rate(passed,scored)]
+  }):[])
+  table('bench-via',['Метка входа','Начали','С результатом','Средний балл'],Array.from(new Set(bench.map(b=>b.via)),via=>{
+    const rows=bench.filter(r=>r.via===via)
+    const done=rows.reduce((n,r)=>n+(r.mask===null?0:r.n),0)
+    return [entries[via],rows.reduce((n,r)=>n+r.n,0),done,done?fmt(rows.reduce((n,r)=>n+countPassed(r.mask??0)*r.n,0)/done):'—']
+  }))
   const totalBy=(key:'started'|'finished'|'verified'|'agent')=>groups.reduce((sum,row)=>sum+row[key],0)
   metrics('lab-metrics',{'Запустили':totalBy('started'),'Решили':totalBy('finished'),'Доля решений':rate(totalBy('finished'),totalBy('started')),'Источник подтверждён':totalBy('agent'),'Код проверили':totalBy('verified')})
   table('lab-groups',['Задание','Вход','Старт','Решили','Сразу','Проверка кода','Подтв. агенты','Возможные'],groups.map(g=>[
@@ -92,7 +108,7 @@ function logout() {
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
+  for(const id of ['bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {
@@ -146,10 +162,10 @@ const evidence:Record<string,string>={
 const names:Record<string,string>={anthropic:'Claude-Agent',claudebot:'ClaudeBot',claudesearch:'Claude-SearchBot',
   claudeuser:'Claude-User',openai:'ChatGPT · ключи',gpt:'GPTBot',search:'OAI-SearchBot',user:'ChatGPT-User',
   ads:'OAI-AdsBot',google:'Googlebot',bing:'Bingbot'}
-const actionNames:Record<string,string>={page:'Страница',file:'Запрос файла',start:'Запуск',high_five:'Дали пять',
+const actionNames:Record<string,string>={bench_start:'Начали бенчмарк',bench_tool:'Запрос маяка',bench_score:'Получили баллы',page:'Страница',file:'Запрос файла',start:'Запуск',high_five:'Дали пять',
   practice_start:'Начали задание',practice_pass:'Решили задание',practice_miss:'Ошибка в задании',
   verified:'Код проверен',invalid:'Код не найден',invite:'Скопировали задачу'}
-const pathNames:Record<string,string>={'/':'Кот','/guides':'Статьи','/playground':'Тренажёр','/playground/booking':'Рейс',
+const pathNames:Record<string,string>={'/benchmark':'Бенчмарк','/benchmark/brief':'Справка','/developers':'API','/observatory':'Статистика','/':'Кот','/guides':'Статьи','/playground':'Тренажёр','/playground/booking':'Рейс',
   '/playground/form':'Посылка','/playground/table':'Таблица'}
 for(const id of guideIds) pathNames['/guides/'+guideFiles[id].slug]=guideFiles[id].label
 const linkNames={...sources,home:'Главная',catalog:'Каталог'}
@@ -196,7 +212,7 @@ function renderVisits(data:Report) {
   const total=(flag:number)=>events.filter(e=>e.flags&flag).length
   metrics('web-metrics',{'Поддержка':total(flags.supported),'Регистрация':total(flags.registered),
     'Ошибка регистрации':total(flags.failed),'Был вызов':total(flags.invoked),
-    'Дали пять':events.filter(e=>e.channel==='webmcp').length})
+    'Дали пять':events.filter(e=>e.action==='high_five'&&e.channel==='webmcp').length})
   const origins=new Map<string,number[]>()
   for(const {first,rows} of chosen) {
     const key=linkNames[first.via]+' · '+refer(first)

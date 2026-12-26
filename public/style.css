@@ -110,3 +110,6 @@ dialog .primary{min-height:48px}
  nav{gap:15px}header{padding-inline:22px}.brand{font-size:20px}
 }
 @media(min-width:681px) and (max-width:724px){nav>.lab-nav[href^="/guides"]{display:none}}
+@media(min-width:681px) and (max-width:1000px){nav>.lab-nav[href^="/guides"]{display:none}}
+@media(min-width:681px) and (max-width:840px){nav>.lab-nav[href^="/playground"]{display:none}}
+#start .more-tasks + .more-tasks{margin-left:18px}
