@@ -14,7 +14,7 @@ export function icon(name:keyof typeof paths) {
 export const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
 export function shell(title:string,body:string,extra='',lang='en') {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css">${extra}</head><body>${body}</body></html>`
+<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=2">${extra}</head><body>${body}</body></html>`
 }
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
 export function home(origin:string,local:boolean,owner=false) {
@@ -57,7 +57,7 @@ ${cat}
 <p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
 ${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
-${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js"></script>`)
+${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=2"></script>`)
 }
 
 export function privacy() {
@@ -95,5 +95,5 @@ export function admin() {
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js?v=2"></script>','ru')
 }

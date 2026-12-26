@@ -13,25 +13,28 @@ const catalog=(origin:string,day:string,via:Entry)=>({
   verify:origin+'/?via='+(via==='owner'?'owner':'playground')+'#verify',tasks:tasks.map(task=>({
     id:task,name:taskNames[task],skill:taskDetails[task].skill,url:origin+'/playground/'+task+'?via='+(via==='owner'?'owner':'catalog'),goal:question(task,day)
   })),
-  samples:{csv:origin+'/playground/cargo.csv',json:origin+'/playground/cargo.json'}
+  samples:{csv:origin+'/playground/cargo.csv'+(via==='owner'?'?via=owner':''),
+    json:origin+'/playground/cargo.json'+(via==='owner'?'?via=owner':'')}
 })
-function index(origin:string) {
+function index(origin:string,via:Entry) {
+  const owner=via==='owner'?'?via=owner':''
+  const route=owner||'?via=catalog'
   return `# Agent High Five
 
 > Free browser automation practice with fictional data, no sign-in and no purchases. The tests issue verifiable codes for successful submissions. Reading any page or dataset is passive.
 
 ## Browser tests
 
-- [Single interaction](${origin}/): A button or optional WebMCP high five.
-- [Browser agent playground](${origin}/playground?via=catalog): Three daily practice tasks.
-${tasks.map(t=>`- [${taskDetails[t].title}](${origin}/playground/${t}?via=catalog): ${taskDetails[t].description}`).join('\n')}
+- [Single interaction](${origin}/${owner}): A button or optional WebMCP high five.
+- [Browser agent playground](${origin}/playground${route}): Three daily practice tasks.
+${tasks.map(t=>`- [${taskDetails[t].title}](${origin}/playground/${t}${route}): ${taskDetails[t].description}`).join('\n')}
 
 ## Data
 
-- [Task catalog](${origin}/playground/tasks.json): Current goals and URLs, updated daily at 00:00 UTC.
-- [Example cargo data in CSV](${origin}/playground/cargo.csv)
-- [Example cargo data in JSON](${origin}/playground/cargo.json)
-- [Code verification](${origin}/?via=playground#verify): Codes are valid for 30 days. Anyone with a code can check it.
+- [Task catalog](${origin}/playground/tasks.json${owner}): Current goals and URLs, updated daily at 00:00 UTC.
+- [Example cargo data in CSV](${origin}/playground/cargo.csv${owner})
+- [Example cargo data in JSON](${origin}/playground/cargo.json${owner})
+- [Code verification](${origin}/${owner||'?via=playground'}#verify): Codes are valid for 30 days. Anyone with a code can check it.
 - [Privacy](${origin}/privacy)
 `
 }
@@ -49,7 +52,7 @@ export async function practicePage(req:Request,db:D1Database,origin:string,local
         .bind(Math.floor(now/HOUR)*HOUR,path,via,client.kind).run()
     } catch { /* Even if analytics are out of quota, datasets stay readable. */ }
   }
-  if(path==='/llms.txt') return content(head?null:index(origin),'text/plain')
+  if(path==='/llms.txt') return content(head?null:index(origin,via),'text/plain')
   if(path.endsWith('.csv')) {
     const response=content(head?null:csv(dailySet(day).rows),'text/csv')
     response.headers.set('Content-Disposition',`attachment; filename="cargo-${day}.csv"`)

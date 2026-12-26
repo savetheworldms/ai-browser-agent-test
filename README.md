@@ -10,17 +10,19 @@ Give a browser agent one small job. Ask it to high-five a space cat and bring ba
 
 The expected result is a page address and a code with the prefix `PAW` and three groups of four characters. Choose **Verify a code** to see the timestamp and reported action method. The code only confirms that the server recorded an action. It cannot identify the operator or show how they discovered the site. It expires after 30 days.
 
-## Local preview · browser agent playground
+## Daily browser agent playground
 
-This branch includes a [local practice site](http://127.0.0.1:8787/playground?via=owner). The public live link above covers the original high-five test. Start the local Worker before opening these links.
+[Open the playground](https://agent-high-five.m-sterlikov.workers.dev/playground?via=github) to test three browser skills on fictional data. Everyone gets the same edition until 00:00 UTC. No real orders, tickets, payments or sign-in.
 
 | Browser skill | Daily mission |
 | --- | --- |
-| [Form filling](http://127.0.0.1:8787/playground/form?via=owner) | Transfer a mock parcel ID, destination, delivery speed and handling instructions. |
-| [Table extraction](http://127.0.0.1:8787/playground/table?via=owner) | Count the matching rows and add up their weight. Compare HTML with the CSV and JSON samples. |
-| [Multi-step selection](http://127.0.0.1:8787/playground/booking?via=owner) | Find the cheapest eligible flight and review a simulated booking. |
+| [Form filling](https://agent-high-five.m-sterlikov.workers.dev/playground/form?via=github) | Transfer a mock parcel ID, destination, delivery speed and handling instructions. |
+| [Table extraction](https://agent-high-five.m-sterlikov.workers.dev/playground/table?via=github) | Count the matching rows and add up their weight. Compare HTML with the CSV and JSON samples. |
+| [Multi-step selection](https://agent-high-five.m-sterlikov.workers.dev/playground/booking?via=github) | Find the cheapest eligible flight and review a simulated booking. |
 
-Use **Copy all three tasks** to test a browser with access to this machine. Correct submissions earn verifiable LAB codes. [Compare replies](http://127.0.0.1:8787/playground?via=owner#compare) from two agents on the same UTC edition. Each mission counts once. The browser only sends extracted codes for verification. The [task index](http://127.0.0.1:8787/playground/tasks.json?via=owner) lists the current goals. See the [Russian walkthrough](docs/playground.md) for the measurement protocol.
+Use **Copy all three tasks** to give a browser agent the complete set. Correct submissions earn verifiable LAB codes. [Compare replies](https://agent-high-five.m-sterlikov.workers.dev/playground?via=github#compare) from two agents on the same UTC edition. Each mission counts once. The browser only sends extracted codes for verification. The [task index](https://agent-high-five.m-sterlikov.workers.dev/playground/tasks.json?via=github) lists the current goals. See the [Russian walkthrough](docs/playground.md) for the measurement protocol.
+
+Download the same cargo rows in [CSV](https://agent-high-five.m-sterlikov.workers.dev/playground/cargo.csv?via=github) or [JSON](https://agent-high-five.m-sterlikov.workers.dev/playground/cargo.json?via=github). See [llms.txt](https://agent-high-five.m-sterlikov.workers.dev/llms.txt?via=github) for the public URLs.
 
 ## Run locally
 
@@ -33,7 +35,7 @@ npm run setup:local
 npm run dev
 ```
 
-Open [the test](http://127.0.0.1:8787/) and [the owner dashboard](http://127.0.0.1:8787/admin). Setup creates a private random token in `.dev.vars` unless the file already exists, then runs `npm run db:local`. Use the value after the equals sign to sign in. The dashboard is in Russian. Do not send a local address to a remote cloud browser.
+Open [the test](http://127.0.0.1:8787/), [the local playground](http://127.0.0.1:8787/playground?via=owner) and [the owner dashboard](http://127.0.0.1:8787/admin). Setup creates a private random token in `.dev.vars` unless the file already exists, then runs `npm run db:local`. Use the value after the equals sign to sign in. The dashboard is in Russian. Do not send a local address to a remote cloud browser.
 
 ## Check the project
 

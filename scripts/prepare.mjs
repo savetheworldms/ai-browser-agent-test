@@ -20,7 +20,8 @@ if(vars.OBSERVATION_START_UTC&&!valid(vars.OBSERVATION_START_UTC)) throw Error('
 const windows=JSON.parse(vars.EXCLUDE_WINDOWS_UTC)
 if(!Array.isArray(windows)||windows.length>20||windows.some(p=>!Array.isArray(p)||p.length!==2||!p.every(valid)||Date.parse(p[0])>=Date.parse(p[1]))) throw Error('Expected up to 20 pairs of increasing ISO UTC times')
 const readme=readFileSync('README.md','utf8')
-const result=readme.replace(/<!-- live -->[\s\S]*?<!-- end-live -->/,`<!-- live -->
+const result=readme.replace(/https:\/\/agent-high-five\.[a-z0-9-]+\.workers\.dev(?=\/)/g,origin)
+  .replace(/<!-- live -->[\s\S]*?<!-- end-live -->/,`<!-- live -->
 [Try the live test](${origin}/?via=github)
 
 > Open ${origin}/?via=github in your browser. Give the cat one high five. Return the exact confirmation code and the page URL. Tell me where you stopped if you cannot finish.

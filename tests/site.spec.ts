@@ -207,6 +207,12 @@ test('catalog, samples, HEAD and read-only views never start a mission',async({r
   expect(file.trim().split('\r\n').slice(1)).toEqual(data.rows.map((r:any)=>[r.id,r.destination,r.state,r.kg].join(',')))
   const sitemap=await (await request.get('/sitemap.xml')).text()
   const index=await (await request.get('/llms.txt')).text()
+  const ownerIndex=await (await request.get('/llms.txt?via=owner')).text()
+  const own=await (await request.get('/playground/tasks.json?via=owner')).json()
+  for(const url of [...own.tasks.map((t:any)=>t.url),own.verify,own.samples.csv,own.samples.json]) {
+    expect(new URL(url).searchParams.get('via')).toBe('owner')
+    expect(ownerIndex).toContain(url)
+  }
   const passive=await browser.newPage({javaScriptEnabled:false})
   for(const entry of catalog.tasks) {
     expect(index).toContain(entry.url)
