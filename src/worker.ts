@@ -67,7 +67,7 @@ async function handle(req:Request,env:Env,ctx?:ExecutionContext) {
       const result=await discovery(req,db,publicOrigin,ip,now)
       if(result) return result
     }
-    if(path==='/admin') return content(head?null:admin(),'text/html',true)
+    if(path==='/admin') return content(head?null:admin(q.get('lang')==='ru'?'ru':'en'),'text/html',true)
     if(path==='/api/overview'&&!head) return json(await overview(db,q,now))
     if(path==='/privacy') return content(head?null:privacy())
     if(!head&&(path==='/robots.txt'||path==='/sitemap.xml')) {

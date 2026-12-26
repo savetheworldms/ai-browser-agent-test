@@ -62,7 +62,7 @@ npm run setup:local
 npm run dev
 ```
 
-Open [the test](http://127.0.0.1:8787/), [the local playground](http://127.0.0.1:8787/playground?via=owner) and [the dashboard](http://127.0.0.1:8787/admin). Setup creates a private random token in `.dev.vars` unless the file already exists, then runs `npm run db:local`. The Russian overview opens without a token. Choose **Вход владельца** and enter the value after the equals sign for the detailed local report. Do not send a local address to a remote cloud browser.
+Open [the test](http://127.0.0.1:8787/), [the local playground](http://127.0.0.1:8787/playground?via=owner) and [the dashboard](http://127.0.0.1:8787/admin). Setup creates a private random token in `.dev.vars` unless the file already exists, then runs `npm run db:local`. The public overview opens in English without a token. Select **RU** for Russian. Choose **Owner sign-in** and enter the value after the equals sign for the detailed local report. Do not send a local address to a remote cloud browser.
 
 ## Check the project
 

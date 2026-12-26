@@ -1,4 +1,5 @@
-import {guideTags,publicationTags,publishChannels,sourceLabel} from './model'
+import {translator,sourceLabel,type Language} from './analytics-language'
+import {guideTags,publicationTags,publishChannels} from './model'
 import cat from './cat.svg'
 
 const paths = {
@@ -80,98 +81,99 @@ export function privacy() {
 <h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations, activity histories and page counts older than 30 days in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
 <a href="/">Back to the test</a></main>${footer}`)
 }
-export function admin() {
-  return shell('Статистика · Agent High Five',`<header>${brand}<button id="owner-login" aria-controls="login" aria-expanded="false">Вход владельца</button><button id="exit" hidden>Выйти</button></header>
+export function admin(lang:Language='en') {
+  const tr=translator(lang)
+  return shell(tr('Statistics','Статистика')+' · Agent High Five',`<header>${brand}<div class="tools" id="guest-tools"><a href="${tr('/admin?lang=ru','/admin')}" hreflang="${tr('ru','en')}" lang="${tr('ru','en')}" aria-label="${tr('Русский','English')}">${tr('RU','EN')}</a><button id="owner-login" aria-controls="login" aria-expanded="false">${tr('Owner sign-in','Вход владельца')}</button></div><button id="exit" hidden>${tr('Sign out','Выйти')}</button></header>
 <main class="dashboard">
-<form id="login" class="panel" hidden><label for="token">Токен владельца</label>
-<input id="token" autocomplete="off" type="password" required><button class="primary">Войти</button></form>
+<form id="login" class="panel" hidden><label for="token">${tr('Owner token','Токен владельца')}</label>
+<input id="token" autocomplete="off" type="password" required><button class="primary">${tr('Sign in','Войти')}</button></form>
 <p id="error" role="alert"></p>
 <div id="overview">
-<div class="line"><h1>Статистика</h1><div class="tools">
-<select id="overview-days" aria-label="Период статистики"><option value="1">За 24 часа</option><option value="7" selected>За 7 дней</option><option value="14">За 14 дней</option><option value="30">За 30 дней</option></select>
-<button id="overview-reload">Обновить</button></div></div>
-<p id="overview-status" role="status">Загружаем сводку…</p>
+<div class="line"><h1>${tr('Statistics','Статистика')}</h1><div class="tools">
+<select id="overview-days" aria-label="${tr('Time range','Период статистики')}"><option value="1">${tr('Last 24 hours','За 24 часа')}</option><option value="7" selected>${tr('Last 7 days','За 7 дней')}</option><option value="14">${tr('Last 14 days','За 14 дней')}</option><option value="30">${tr('Last 30 days','За 30 дней')}</option></select>
+<button id="overview-reload">${tr('Refresh','Обновить')}</button></div></div>
+<p id="overview-status" role="status">${tr('Loading statistics…','Загружаем сводку…')}</p>
 <div id="overview-content" hidden>
-<section class="scoreboard" aria-label="Итоги за период">
+<section class="scoreboard" aria-label="${tr('Totals for this period','Итоги за период')}">
 <div class="metrics" id="overview-totals"></div>${cat}
 </section>
 <div class="overview-grid">
-<section class="panel"><div class="line"><h2>Кто приходил</h2><span id="overview-visits"></span></div>
+<section class="panel"><div class="line"><h2>${tr('Who visited','Кто приходил')}</h2><span id="overview-visits"></span></div>
 <div id="overview-types"></div>
-<p>Один посетитель может оставить несколько визитов. Возможного агента определяем по имени клиента или вызову WebMCP.</p></section>
-<section class="panel"><h2>Что делали</h2>
+<p>${tr('One visitor can make several visits. We flag possible agents based on the client name or a WebMCP call.','Один посетитель может оставить несколько визитов. Возможного агента определяем по имени клиента или вызову WebMCP.')}</p></section>
+<section class="panel"><h2>${tr('What visitors did','Что делали')}</h2>
 <div id="overview-actions"></div>
-<p>Запуски и результаты считаем по времени начала теста. Для подтверждения агента проверяем источник самого действия.</p></section>
+<p>${tr('We count tests and results by start time. To credit an agent with a high five, we verify the source of that action.','Запуски и результаты считаем по времени начала теста. Для подтверждения агента проверяем источник самого действия.')}</p></section>
 </div></div>
-<p class="overview-note">${icon('shield')}<span>Сводка доступна всем. Тесты с меткой владельца исключены. Подробности визитов доступны владельцу после входа.</span></p>
+<p class="overview-note">${icon('shield')}<span>${tr('These totals are public and exclude tests marked as owner activity. Only the owner can see individual visits.','Сводка доступна всем. Тесты с меткой владельца исключены. Подробности визитов доступны владельцу после входа.')}</span></p>
 </div>
 <div id="data" hidden>
-<div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
-<div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option><option value="30">30 дней</option></select></label>
-<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="benchmark">Бенчмарк</option><option value="community">Browser Use</option><option value="catalogue">LeanMCP</option><option value="release">Релиз GitHub</option>${[...publicationTags,...guideTags].map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
-<label><input type="checkbox" id="owner"> Свои тесты</label>
-<label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
+<div class="line"><h1>${tr('Test analytics','Статистика тестов')}</h1><div class="tools"><span id="time"></span><button id="reload">${tr('Refresh','Обновить')}</button></div></div>
+<div class="line toolbar"><label>${tr('Period','Период')}<select id="days"><option value="1">${tr('24 hours','24 часа')}</option><option value="7">${tr('7 days','7 дней')}</option><option value="14">${tr('14 days','14 дней')}</option><option value="30">${tr('30 days','30 дней')}</option></select></label>
+<label>${tr('Source','Вход')}<select id="via"><option value="">${tr('All sources','Все источники')}</option><option value="github">GitHub</option><option value="prompt">${tr('Prompt','Промпт')}</option><option value="unmarked">${tr('Untagged','Без метки')}</option><option value="playground">${tr('Playground','Тренажёр')}</option><option value="benchmark">${tr('Benchmark','Бенчмарк')}</option><option value="community">Browser Use</option><option value="catalogue">LeanMCP</option><option value="release">${tr('GitHub release','Релиз GitHub')}</option>${[...publicationTags,...guideTags].map(t=>`<option value="${t}">${sourceLabel(t,lang)}</option>`).join('')}<option value="owner">${tr('Owner','Владелец')}</option></select></label>
+<label><input type="checkbox" id="owner"> ${tr('Include my tests','Свои тесты')}</label>
+<label><input type="checkbox" id="auto" checked> ${tr('Refresh every 15 seconds','Каждые 15 с')}</label></div>
 <section class="panel target" id="target"></section>
 <p id="period"></p>
 <section class="panel activity">
-<div class="line"><h2>Кто приходил и откуда</h2><button id="all-visits" type="button">Все категории</button></div>
-<div class="line"><p id="coverage"></p><div class="tools" id="paging" hidden><button type="button" id="newer">Новее</button><button type="button" id="older">Раньше</button></div></div>
+<div class="line"><h2>${tr('Visitors and sources','Кто приходил и откуда')}</h2><button id="all-visits" type="button">${tr('All categories','Все категории')}</button></div>
+<div class="line"><p id="coverage"></p><div class="tools" id="paging" hidden><button type="button" id="newer">${tr('Newer','Новее')}</button><button type="button" id="older">${tr('Older','Раньше')}</button></div></div>
 <div id="classes" class="classes"></div>
 <p id="reassessed"></p>
-<p>Уверенность относится к типу клиента. Сеть и метка ссылки сами по себе не подтверждают личность. Один клиент может оставить несколько визитов.</p>
-<details><summary>Сети и браузеры</summary><div id="networks" class="scroll"></div></details>
-<details><summary>Источники и результаты</summary><div id="origins" class="scroll"></div></details>
-<details><summary>Исходные сигналы сервера за весь период</summary><p>Все записанные события до фильтрации визитов по типу и метке. Столбец «Всего» включает запуски, ответы, приглашения и проверки кодов.</p><div id="signals" class="scroll"></div></details>
-<details id="link-builder"><summary>Ссылка для публикации</summary>
-<p>Выберите канал и свободный номер от 1 до 999. Используйте один номер для одной публикации. Метка общая для всех её читателей.</p>
-<div class="tools"><label>Канал<select id="link-via">${publishChannels.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}</select></label>
-<label>Страница<select id="link-page"><option value="/benchmark">Бенчмарк</option><option value="/">Кот</option><option value="/playground">Тренажёр</option><option value="/developers">API</option><option value="/guides">Статьи</option></select></label>
-<label>Номер<input id="link-post" type="number" min="1" max="999" required value="1"></label></div>
-<div class="tools share-row"><input aria-label="Ссылка на публикацию" id="link-url" readonly><button type="button" id="link-copy">Скопировать</button></div><p id="link-status" role="status"></p>
-<div class="pub-controls"><h3>Отметка в журнале</h3>
-<p>Укажите момент публикации или правки этой ссылки. Пустое поле означает текущее время. Запись видна только в панели.</p>
-<div class="tools"><label>Событие<select id="pub-change"><option value="published">Публикация</option><option value="edited">Обновление</option></select></label>
-<label>Время UTC<input type="datetime-local" step="1" id="pub-date"></label>
-<button type="button" id="pub-save">Записать в журнал</button></div><p role="status" id="pub-status"></p></div></details>
-<details><summary>Как проверяем источники</summary>
-<p>Для старых визитов используем только сохранённые события. Сеть определяем по категории оператора, браузер — по заявленному семейству. Внешний переход без адреса распознаём по Sec-Fetch-Site. Метка публикации, UTM и реферер показываются отдельно.</p><p>Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.</p>
+<p>${tr('Confidence refers to the client type. A network or link tag alone cannot identify a visitor. One client can make several visits.','Уверенность относится к типу клиента. Сеть и метка ссылки сами по себе не подтверждают личность. Один клиент может оставить несколько визитов.')}</p>
+<details><summary>${tr('Networks and browsers','Сети и браузеры')}</summary><div id="networks" class="scroll"></div></details>
+<details><summary>${tr('Sources and outcomes','Источники и результаты')}</summary><div id="origins" class="scroll"></div></details>
+<details><summary>${tr('Server signals for the full period','Исходные сигналы сервера за весь период')}</summary><p>${tr('All recorded events before filtering by client type or tag. The total includes starts, submissions, invitations and code checks.','Все записанные события до фильтрации визитов по типу и метке. Столбец «Всего» включает запуски, ответы, приглашения и проверки кодов.')}</p><div id="signals" class="scroll"></div></details>
+<details id="link-builder"><summary>${tr('Create a tagged link','Ссылка для публикации')}</summary>
+<p>${tr('Choose a channel and an unused number from 1 to 999. Use one number per post. All readers of the post share the tag.','Выберите канал и свободный номер от 1 до 999. Используйте один номер для одной публикации. Метка общая для всех её читателей.')}</p>
+<div class="tools"><label>${tr('Channel','Канал')}<select id="link-via">${publishChannels.map(t=>`<option value="${t}">${sourceLabel(t,lang)}</option>`).join('')}</select></label>
+<label>${tr('Page','Страница')}<select id="link-page"><option value="/benchmark">${tr('Benchmark','Бенчмарк')}</option><option value="/">${tr('Cat','Кот')}</option><option value="/playground">${tr('Playground','Тренажёр')}</option><option value="/developers">API</option><option value="/guides">${tr('Guides','Статьи')}</option></select></label>
+<label>${tr('Post number','Номер')}<input id="link-post" type="number" min="1" max="999" required value="1"></label></div>
+<div class="tools share-row"><input aria-label="${tr('Tagged link','Ссылка на публикацию')}" id="link-url" readonly><button type="button" id="link-copy">${tr('Copy','Скопировать')}</button></div><p id="link-status" role="status"></p>
+<div class="pub-controls"><h3>${tr('Log a post','Отметка в журнале')}</h3>
+<p>${tr('Enter the time you published or edited the link. Leave the field blank for the current time. Only the owner can see this log.','Укажите момент публикации или правки этой ссылки. Пустое поле означает текущее время. Запись видна только в панели.')}</p>
+<div class="tools"><label>${tr('Event','Событие')}<select id="pub-change"><option value="published">${tr('Published','Публикация')}</option><option value="edited">${tr('Edited','Обновление')}</option></select></label>
+<label>${tr('Time (UTC)','Время UTC')}<input type="datetime-local" step="1" id="pub-date"></label>
+<button type="button" id="pub-save">${tr('Save to log','Записать в журнал')}</button></div><p role="status" id="pub-status"></p></div></details>
+<details><summary>${tr('How we verify sources','Как проверяем источники')}</summary>
+<p>${tr('For past visits, we use only recorded events. We group networks by provider type and browsers by their reported family. Sec-Fetch-Site can indicate an external visit even without a referrer. We show post tags, UTM labels and referrers separately.','Для старых визитов используем только сохранённые события. Сеть определяем по категории оператора, браузер — по заявленному семейству. Внешний переход без адреса распознаём по Sec-Fetch-Site. Метка публикации, UTM и реферер показываются отдельно.')}</p><p>${tr('For Claude, we check the client name and network against SAIL. For ChatGPT, we check the signature, expiry, method and path. A crawler or fetcher name remains unverified without a network match. Scrolling and input with a pause can suggest human activity.','Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.')}</p>
 <div id="directory-list" class="scroll"></div></details>
 </section>
 <section class="panel pulse">
-<div class="line"><h2>Серии запросов и публикации</h2><label>В маршрутах<select id="signal-filter">
-<option value="">Все визиты</option><option value="burst">Синхронные запросы</option><option value="after">После публикации</option>
-<option value="observed">Новая ссылка</option><option value="assets">Ресурсы без сигнала JS</option><option value="bare">Только HTML</option>
-<option value="legacy">До измерения ресурсов</option></select></label></div>
+<div class="line"><h2>${tr('Request bursts and posts','Серии запросов и публикации')}</h2><label>${tr('Filter journeys','В маршрутах')}<select id="signal-filter">
+<option value="">${tr('All visits','Все визиты')}</option><option value="burst">${tr('Simultaneous requests','Синхронные запросы')}</option><option value="after">${tr('After a post','После публикации')}</option>
+<option value="observed">${tr('New link','Новая ссылка')}</option><option value="assets">${tr('Assets without a JS signal','Ресурсы без сигнала JS')}</option><option value="bare">${tr('HTML only','Только HTML')}</option>
+<option value="legacy">${tr('Before asset tracking','До измерения ресурсов')}</option></select></label></div>
 <div class="metrics" id="pulse-stats"></div>
-<p>Серия — от трёх визитов к одной ссылке за 500 мс или два за 50 мс. Всплеск — от трёх визитов за минуту после появления или изменения ссылки. Группы могут пересекаться. Совпадение по времени не доказывает источник.</p>
+<p>${tr('A burst means at least three visits to the same link within 500 ms or two within 50 ms. A spike means at least three visits within a minute of a new or edited link. Groups can overlap. Timing alone cannot establish the source.','Серия — от трёх визитов к одной ссылке за 500 мс или два за 50 мс. Всплеск — от трёх визитов за минуту после появления или изменения ссылки. Группы могут пересекаться. Совпадение по времени не доказывает источник.')}</p>
 <div id="pulse-table" class="scroll"></div>
-<details><summary>Журнал публикаций</summary><p>Для новой нумерованной ссылки без записи за ориентир берём первое наблюдение в пределах срока хранения. Точное время можно добавить в разделе «Ссылка для публикации».</p><div id="pub-log" class="scroll"></div></details>
-<details><summary>Как загружалась страница</summary><div id="load-table" class="scroll"></div>
-<p>За первые две минуты учитываем запросы основного стиля, логотипа и скрипта. Загрузка скрипта и сигнал о его запуске учитываются отдельно. Когда измерение отсутствует, это видно в таблице.</p></details>
+<details><summary>${tr('Post log','Журнал публикаций')}</summary><p>${tr('For a numbered link without a log entry, we use the first request within the retention period. You can enter the exact time under “Create a tagged link”.','Для новой нумерованной ссылки без записи за ориентир берём первое наблюдение в пределах срока хранения. Точное время можно добавить в разделе «Ссылка для публикации».')}</p><div id="pub-log" class="scroll"></div></details>
+<details><summary>${tr('Page loads','Как загружалась страница')}</summary><div id="load-table" class="scroll"></div>
+<p>${tr('For the first two minutes we count requests for the main stylesheet, logo and script. We track script requests and execution separately. The table marks missing measurements.','За первые две минуты учитываем запросы основного стиля, логотипа и скрипта. Загрузка скрипта и сигнал о его запуске учитываются отдельно. Когда измерение отсутствует, это видно в таблице.')}</p></details>
 </section>
 <section class="panel candidates">
-<div class="line"><h2>Возможные AI-агенты</h2><label>Показать<select id="candidate-type">
-<option value="">Все сигналы</option><option value="confirmed">Подтверждённые</option><option value="possible">Возможные</option><option value="automation">Автоматизация с действием</option></select></label></div>
-<p id="candidate-count"></p><p>Возможного агента отмечаем по заявленному имени или вызову WebMCP. Отдельно показываем автоматизацию, которая выполнила действие. Сеть и скорость клика сами по себе не влияют на отбор.</p>
+<div class="line"><h2>${tr('Potential AI agents','Возможные AI-агенты')}</h2><label>${tr('Show','Показать')}<select id="candidate-type">
+<option value="">${tr('All signals','Все сигналы')}</option><option value="confirmed">${tr('Verified','Подтверждённые')}</option><option value="possible">${tr('Possible','Возможные')}</option><option value="automation">${tr('Automation with an action','Автоматизация с действием')}</option></select></label></div>
+<p id="candidate-count"></p><p>${tr('A reported client name or WebMCP call can indicate a possible agent. We show automation that performed an action separately. Network and click speed alone do not affect selection.','Возможного агента отмечаем по заявленному имени или вызову WebMCP. Отдельно показываем автоматизацию, которая выполнила действие. Сеть и скорость клика сами по себе не влияют на отбор.')}</p>
 <div id="candidates" class="visits-list"></div></section>
-<section class="panel"><div class="line"><h2>Маршруты</h2><label>Событие<select id="route-event"><option value="">Любое</option><option value="file">Файл</option><option value="high_five">Дали пять</option><option value="practice_pass">Решили задание</option><option value="verified">Проверили код</option><option value="bench_score">Получили баллы</option><option value="tool">Вызвали WebMCP</option></select></label></div>
+<section class="panel"><div class="line"><h2>${tr('Visit journeys','Маршруты')}</h2><label>${tr('Event','Событие')}<select id="route-event"><option value="">${tr('Any event','Любое')}</option><option value="file">${tr('File request','Файл')}</option><option value="high_five">${tr('High five','Дали пять')}</option><option value="practice_pass">${tr('Task solved','Решили задание')}</option><option value="verified">${tr('Code checked','Проверили код')}</option><option value="bench_score">${tr('Benchmark scored','Получили баллы')}</option><option value="tool">${tr('WebMCP call','Вызвали WebMCP')}</option></select></label></div>
 <p id="route-total"></p><div id="routes" class="visits-list"></div></section>
-<section class="panel"><h2>WebMCP</h2><div class="metrics" id="web-metrics"></div><p>Первые четыре числа показывают страницы по сигналам браузера. Последнее показывает успешные действия через заявленный канал. Учтены визиты выбранной категории из списка выше. Оба сигнала можно имитировать.</p></section>
-<section class="panel"><h2>Бенчмарк · 10 навыков</h2><p>Все источники за выбранный период по времени начала. Пустой ответ и недоступный WebMCP дают ноль за задание.</p>
-<div class="metrics" id="bench-metrics"></div><details><summary>Результаты по навыкам</summary><div id="bench-skills" class="scroll"></div></details><details><summary>Источники запусков</summary><div id="bench-via" class="scroll"></div></details></section>
-<section class="panel"><h2>Воронка тестов</h2><div class="metrics" id="funnel"></div></section>
-<section class="panel"><h2>Приглашения</h2><p>По времени копирования, для всех источников. Одно приглашение учитывается один раз на каждом этапе.</p><div class="metrics" id="invites"></div></section>
-<section class="panel"><div class="line"><h2>Кто дал пять</h2>
-<div class="tools"><select id="kind" aria-label="Происхождение действия"><option value="">Все клиенты</option><option value="agent_verified">Подтверждённые</option><option value="agent_hint">Возможные агенты</option><option value="unknown">Неизвестные</option><option value="crawler">Роботы</option><option value="fetcher">Загрузчики</option></select>
-<select id="channel" aria-label="Способ"><option value="">Оба способа</option><option value="ui">Кнопка</option><option value="webmcp">WebMCP</option></select></div></div>
-<p id="breakdown"></p><div class="scroll" id="feed"></div><details><summary>Разбивка действий</summary><div class="scroll" id="split"></div></details></section>
-<section class="panel"><h2>Кто заходил</h2><p id="page-total"></p><div class="scroll" id="visits"></div><details><summary>Запросы HTML по часам</summary><div id="hours" class="scroll"></div></details></section>
-<section class="panel"><h2>Статьи и переходы из GitHub</h2>
-<p>Запросы к страницам и файлам на нашем сайте считаются отдельно. В таблице ниже видны запуски теста с котом по меткам ссылок. Сами просмотры на GitHub нам неизвестны. Метку можно изменить.</p>
+<section class="panel"><h2>WebMCP</h2><div class="metrics" id="web-metrics"></div><p>${tr('The first four counts show pages with browser signals. The last counts successful actions using the reported channel. These counts cover the selected visit category. Both signals can be simulated.','Первые четыре числа показывают страницы по сигналам браузера. Последнее показывает успешные действия через заявленный канал. Учтены визиты выбранной категории из списка выше. Оба сигнала можно имитировать.')}</p></section>
+<section class="panel"><h2>${tr('Benchmark · 10 skills','Бенчмарк · 10 навыков')}</h2><p>${tr('All sources for the selected period, by start time. A blank answer or an unavailable WebMCP tool scores zero for that task.','Все источники за выбранный период по времени начала. Пустой ответ и недоступный WebMCP дают ноль за задание.')}</p>
+<div class="metrics" id="bench-metrics"></div><details><summary>${tr('Results by skill','Результаты по навыкам')}</summary><div id="bench-skills" class="scroll"></div></details><details><summary>${tr('Starts by source','Источники запусков')}</summary><div id="bench-via" class="scroll"></div></details></section>
+<section class="panel"><h2>${tr('Test funnel','Воронка тестов')}</h2><div class="metrics" id="funnel"></div></section>
+<section class="panel"><h2>${tr('Invitations','Приглашения')}</h2><p>${tr('All sources, by the time the invitation was copied. Each invitation counts once per stage.','По времени копирования, для всех источников. Одно приглашение учитывается один раз на каждом этапе.')}</p><div class="metrics" id="invites"></div></section>
+<section class="panel"><div class="line"><h2>${tr('Who gave a high five','Кто дал пять')}</h2>
+<div class="tools"><select id="kind" aria-label="${tr('Action source','Происхождение действия')}"><option value="">${tr('All clients','Все клиенты')}</option><option value="agent_verified">${tr('Verified','Подтверждённые')}</option><option value="agent_hint">${tr('Possible agents','Возможные агенты')}</option><option value="unknown">${tr('Unknown','Неизвестные')}</option><option value="crawler">${tr('Crawlers','Роботы')}</option><option value="fetcher">${tr('Fetchers','Загрузчики')}</option></select>
+<select id="channel" aria-label="${tr('Method','Способ')}"><option value="">${tr('Both methods','Оба способа')}</option><option value="ui">${tr('Button','Кнопка')}</option><option value="webmcp">WebMCP</option></select></div></div>
+<p id="breakdown"></p><div class="scroll" id="feed"></div><details><summary>${tr('Action breakdown','Разбивка действий')}</summary><div class="scroll" id="split"></div></details></section>
+<section class="panel"><h2>${tr('Page requests by client','Кто заходил')}</h2><p id="page-total"></p><div class="scroll" id="visits"></div><details><summary>${tr('Hourly HTML requests','Запросы HTML по часам')}</summary><div id="hours" class="scroll"></div></details></section>
+<section class="panel"><h2>${tr('Guides and GitHub referrals','Статьи и переходы из GitHub')}</h2>
+<p>${tr('We count requests for pages and files on our site separately. The table shows cat test starts by link tag. We cannot see views on GitHub itself. Anyone can change a tag.','Запросы к страницам и файлам на нашем сайте считаются отдельно. В таблице ниже видны запуски теста с котом по меткам ссылок. Сами просмотры на GitHub нам неизвестны. Метку можно изменить.')}</p>
 <div class="scroll" id="guide-outcomes"></div>
-<details><summary>Чтение материалов на сайте</summary><div class="scroll" id="guide-traffic"></div></details></section>
-<section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
+<details><summary>${tr('Guide traffic on this site','Чтение материалов на сайте')}</summary><div class="scroll" id="guide-traffic"></div></details></section>
+<section class="panel"><h2>${tr('Agent playground','Тренажёр агентов')}</h2><p>${tr('Tasks in the selected period. A task starts when a visitor enters or submits an answer. A tag alone cannot verify the source. The source filter applies to the main test.','Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.')}</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
-<details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=7"><script defer src="/assets/admin.js?v=8"></script>','ru')
+<details><summary>${tr('Page and data requests','Обращения к страницам и данным')}</summary><div class="scroll" id="lab-traffic"></div></details></section>
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=8"><script defer src="/assets/admin.js?v=9"></script>',lang)
 }
