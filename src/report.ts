@@ -1,3 +1,5 @@
+import {correlate,publicationWindow} from './pulses'
+import type {Publication} from './model'
 import {assess} from './journeys'
 import type {VisitEvent} from './model'
 import { guideTags,HOUR, DAY, TTL, type Report, type Observation } from './model'
@@ -75,24 +77,31 @@ export async function summarize(db:D1Database, filters:{
       .bind(...labels,Math.floor(from/HOUR)*HOUR,hour,from,at)
   ]
   const eventPage=filters.eventPage??0
+  // Include adjacent events when computing spikes at a 500-event report boundary.
+  const pad=48,skip=eventPage?pad:0
   const window='at>=? AND at<=?'+(owner?'':" AND via!='owner'")
   // The first touch survives a page or date boundary. Only linked rows need a lookup.
   // Never mix owner and public activity, even for an identical tab token.
   queries.push(db.prepare(`WITH recent AS (
-    SELECT rowid AS rid,* FROM visit_events WHERE ${window} ORDER BY at DESC,rowid DESC LIMIT 500 OFFSET ?
+    SELECT rowid AS rid,* FROM visit_events WHERE ${window} ORDER BY at DESC,rowid DESC LIMIT ? OFFSET ?
   ) SELECT e.visit,e.at,e.via,e.ref,e.country,e.resource,e.action,e.kind,e.provider,e.service,e.evidence,e.channel,
-    e.flags,e.first_input,e.span,e.network,e.client,e.navigation,e.campaign,
+    e.flags,e.first_input,e.span,e.network,e.client,e.navigation,e.campaign,e.loads,
+    CASE WHEN e.action='page' AND e.campaign LIKE '%Публикация №%' AND e.via!='owner' THEN
+      (SELECT i.at FROM visit_events i WHERE i.action='page' AND i.via=e.via AND i.resource=e.resource
+        AND i.campaign<>'' AND i.campaign=e.campaign AND i.at>=? ORDER BY i.at LIMIT 1) END firstSeen,
     coalesce(f.via,e.via) entryVia,coalesce(f.ref,e.ref) entryRef,coalesce(f.at,e.at) entryAt,
     CASE WHEN f.id IS NULL THEN e.navigation ELSE f.navigation END entryNav,
     CASE WHEN f.id IS NULL THEN e.campaign ELSE f.campaign END entryCampaign,
     coalesce(f.resource,e.resource) landing
     FROM recent e LEFT JOIN visit_events f ON f.id=CASE WHEN e.visit!=e.id THEN
     (SELECT i.id FROM visit_events i WHERE i.visit=e.visit AND (i.via='owner')=(e.via='owner')
-      AND i.at<=e.at AND i.at>=? ORDER BY i.at,i.rowid LIMIT 1) END ORDER BY e.at DESC,e.rid DESC`).bind(from,at,eventPage*500,at-TTL),
+      AND i.at<=e.at AND i.at>=? ORDER BY i.at,i.rowid LIMIT 1) END ORDER BY e.at DESC,e.rid DESC`).bind(from,at,500+skip+pad,eventPage*500-skip,at-TTL,at-TTL),
     db.prepare(`SELECT kind,service,evidence,count(*) n,sum(action='page') pages,sum(action='file') files,
       sum(action='high_five') fives FROM visit_events WHERE ${window}
       GROUP BY kind,service,evidence ORDER BY n DESC`).bind(from,at))
   queries.push(db.prepare(`SELECT via,mask,count(*) n FROM benchmarks WHERE started>=? AND started<=? ${owner?'':"AND via!='owner'"} GROUP BY via,mask`).bind(from,at))
+  queries.push(db.prepare('SELECT at,via,path,post,change,tagged FROM publications WHERE at>=? AND at<=? ORDER BY at DESC LIMIT 500')
+    .bind(Math.max(at-TTL,from-publicationWindow),at))
   if(!local && obs && at>=obs.start) {
     const {start,end,windows}=obs
     queries.push(db.prepare(`SELECT via,count(*) n FROM runs
@@ -101,14 +110,16 @@ export async function summarize(db:D1Database, filters:{
       ${windows.map(()=>'AND (started_at<? OR started_at>=?) AND (completed_at<? OR completed_at>=?)').join(' ')}
       GROUP BY via`).bind(start,end,at,start,...windows.flatMap(([a,b])=>[a,b,a,b])))
   }
-  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,articleLinks,events,count,bench,goal]=await db.batch<Record<string,unknown>>(queries)
+  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,articleLinks,events,count,bench,logs,goal]=await db.batch<Record<string,unknown>>(queries)
   // Never send the random browser identifiers back in the report.
   const numbers=new Map<string,number>()
-  const rows=events.results.reverse().map(row=>{
+  const numbered=events.results.reverse().map(row=>{
     const key=(row.via==='owner'?'owner/':'public/')+row.visit
     if(!numbers.has(key)) numbers.set(key,numbers.size+1)
-    return {...row,visit:numbers.get(key)}
+    return {...row,visit:numbers.get(key)!} as VisitEvent
   })
+  const end=numbered.length-skip
+  const rows=end>0?numbered.slice(Math.max(0,end-500),end):[]
   // Re-evaluate historical evidence without changing stored events or credited results.
   const grouped=new Map<number,VisitEvent[]>()
   for(const row of rows as VisitEvent[]) {
@@ -116,7 +127,9 @@ export async function summarize(db:D1Database, filters:{
     grouped.get(row.visit)!.push(row)
   }
   const assessments=Object.fromEntries(Array.from(grouped,([visit,items])=>[visit,assess(items)]))
-  return {local,at,from,hour,assessments,observation:obs,invalid,
+  const publications=logs.results as Publication[]
+  correlate(numbered,publications,assessments)
+  return {local,at,from,hour,assessments,publications,observation:obs,invalid,
     excluded:obs?.windows.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,at)-a),0)??0,
     directory:local?null:directory.results.find(d=>d.provider==='anthropic')?.expires??null,
     directories:local?[]:directory.results,events:rows,eventPage,eventCount:count.results.reduce((n,r)=>n+Number(r.n),0),evidenceCounts:count.results,
@@ -133,6 +146,7 @@ export async function cleanup(db:D1Database, now=Date.now()) {
     db.prepare('DELETE FROM page_counts WHERE hour_utc<=?').bind(cutoff),
     db.prepare('DELETE FROM benchmarks WHERE finished<=? OR (finished IS NULL AND started<=?)').bind(cutoff,cutoff),
     db.prepare('DELETE FROM visit_events WHERE at<=?').bind(cutoff),
+    db.prepare('DELETE FROM publications WHERE at<=?').bind(cutoff),
     db.prepare('DELETE FROM signature_receipts WHERE expires<=?').bind(now),
     db.prepare('DELETE FROM directory WHERE expires<=?').bind(now),
     db.prepare('DELETE FROM practice WHERE completed_at<=? OR (completed_at IS NULL AND started_at<=?)').bind(cutoff,cutoff),

@@ -48,7 +48,7 @@ describe('provider evidence',()=>{
 // Exercise the same migrations and SQL as D1 against a private SQLite database.
 function database() {
   const sql=new DatabaseSync(':memory:')
-  sql.exec(['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
+  sql.exec(['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context','0006_traffic_signals'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
   const db={
     prepare(query:string){
       const statement=sql.prepare(query)
@@ -382,7 +382,7 @@ describe('visit explanations and attribution',()=>{
     const {db,sql}=database()
     const insert=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,flags)
       VALUES(?,?,?,'unmarked','none','',?,?,'unknown','unknown','','none',?)`)
-    insert.run('one','v1',now-200,'/','page',0)
+    insert.run('one','v1',now-2000,'/','page',0)
     insert.run('two','v2',now-200,'/','page',flags.js|flags.registered)
     insert.run('three','v3',now-200,'/','page',flags.js|flags.pointer|flags.scroll)
     insert.run('four','v3',now-100,'/','high_five',0)
@@ -451,5 +451,117 @@ describe('visit explanations and attribution',()=>{
       entryCampaign:'UTM · GitHub · Публикация №7',landing:'/benchmark',via:'unmarked'})
     expect(JSON.stringify(result.events)).not.toContain('private')
     expect(JSON.stringify(result)).not.toContain(id)
+  })
+})
+
+import {correlate} from '../src/pulses'
+import {registerPublication} from '../src/publications'
+import {instrument,resourceResponse} from '../src/resources'
+import {type Publication,type Report} from '../src/model'
+
+describe('request groups, publication windows and resources',()=>{
+  const page=(visit:number,ms:number,overrides:Partial<VisitEvent>={}):VisitEvent=>({
+    visit,action:'page',via:'community',at:now+ms,resource:'/benchmark',country:'FI',network:null,
+    campaign:null,kind:'unknown',service:'',flags:0,span:0,first_input:null,channel:'',evidence:'none',loads:null,
+    ...overrides
+  } as VisitEvent)
+  const announcement:Publication={at:now,via:'community',path:'/benchmark',post:0,change:'published',tagged:1}
+  function scan(rows:VisitEvent[],posts:Publication[]=[]) {
+    const results:Report['assessments']={}
+    for(const r of rows) results[r.visit]??=assess(rows.filter(x=>x.visit===r.visit))
+    correlate(rows,posts,results)
+    return results
+  }
+  test('an isolated pair needs a tight boundary, separate tabs and the same page, label and number',()=>{
+    for(const next of [page(2,51),page(2,20,{via:'owner'}),page(2,20,{via:'unmarked'}),
+      page(2,20,{resource:'/'}),page(1,20),page(2,20,{campaign:'Публикация №2'})]){
+      expect(scan([page(1,0),next])[1].profile).toBe('http')
+    }
+    const a=scan([page(1,0,{country:'BE'}),page(2,50),page(3,500,{network:'Amazon / AWS'}),page(4,1100)])
+    expect(a[1].burst).toEqual({start:now,count:3,span:500,countries:['BE','FI'],networks:['Amazon / AWS']})
+    expect(a[2]).toMatchObject({profile:'burst',confidence:'low',candidate:''})
+    expect(a[4].profile).toBe('http')
+  })
+  test('clusters preserve strong evidence, owner separation and distinct visit counts',()=>{
+    const a=scan([page(1,0),page(2,1,{kind:'agent_verified',evidence:'verified_signature'}),
+      page(3,3,{kind:'crawler',evidence:'verified_ip'}),page(4,4,{via:'owner'}),page(5,5,{loads:5}),
+      page(6,6,{flags:flags.js}),page(6,7)], [announcement])
+    expect(a[1].burst?.count).toBe(5)
+    expect(a[2].profile).toBe('agent_verified')
+    expect(a[3].profile).toBe('crawler_verified')
+    expect(a[4].after).toBeUndefined()
+    expect(a[4].burst).toBeUndefined()
+    expect(a[5].profile).toBe('assets')
+    expect(a[6].profile).toBe('passive')
+  })
+  test('matches only forward in time, uses the last matching update and keeps legacy sources tentative',()=>{
+    const a=scan([page(1,-1),page(2,0),page(3,3000),page(4,60000),page(5,60001),page(6,62000,{via:'unmarked'})],
+      [announcement,{...announcement,at:now+61000,tagged:0,change:'edited'}])
+    expect(a[1].after).toBeUndefined()
+    expect(a[2]).toMatchObject({profile:'burst',after:{delay:0,count:3}})
+    expect(a[3]).toMatchObject({profile:'post_wave',reason:'tagged_wave',candidate:'',after:{delay:3000,count:3}})
+    expect(a[4].after?.delay).toBe(60000)
+    expect(a[5].after).toBeUndefined()
+    expect(a[6].after).toMatchObject({tagged:0,delay:1000,change:'edited'})
+    expect(a[6].profile).toBe('http')
+    const b=scan([page(1,5000),page(2,11000),page(3,14000)], [announcement,{...announcement,change:'edited',at:now+10000}])
+    expect(b[1].after?.count).toBe(1)
+    expect(b[2].after).toMatchObject({count:2,delay:1000,change:'edited'})
+  })
+  test('numbered links use first observation until the owner records a publication',async()=>{
+    const {db}=database()
+    const req=new Request('https://test.example/benchmark?via=community&post=10')
+    for(let i=0;i<3;i++)await record(db,req,undefined,now-30000+i*2000,'page','/benchmark','community')
+    const report=()=>summarize(db,options,now)
+    expect((await report()).assessments[1]).toMatchObject({profile:'post_wave',reason:'new_link',after:{change:'observed',post:10}})
+    const p={...announcement,at:now-37000,post:10,tagged:true}
+    await registerPublication(db,p,now)
+    await registerPublication(db,p,now)
+    const result=await report()
+    expect(result.publications).toHaveLength(1)
+    expect(result.assessments[2].after).toMatchObject({change:'published',delay:9000})
+    for(const invalid of [{at:now+1},{path:'/admin'},{via:'owner'},{tagged:false},{post:1.5},{secret:1}]){
+      await expect(registerPublication(db,{...p,...invalid},now)).rejects.toThrow()
+    }
+    await cleanup(db,now+TTL)
+    expect((await report()).publications).toEqual([])
+  })
+  test('related rows around a pagination boundary contribute once without exposing the extra rows',async()=>{
+    const {db,sql}=database()
+    const add=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence)
+      VALUES(?,?,?,'unmarked','none','','/','page','unknown','unknown','','none')`)
+    for(let i=0;i<502;i++) add.run('e'+i,'v'+i,i<3?now-900000+i*200:now-510000+i*1000)
+    const recent=await summarize(db,options,now),older=await summarize(db,{...options,eventPage:1},now)
+    expect(recent.events.length).toBe(500)
+    expect(older.events.length).toBe(2)
+    expect(recent.assessments[recent.events[0].visit].burst?.count).toBe(3)
+    expect(older.assessments[older.events[0].visit].burst?.span).toBe(400)
+    expect(Object.keys(older.assessments)).toHaveLength(2)
+    expect((await summarize(db,{...options,eventPage:2},now)).events).toEqual([])
+  })
+  test('real resource fetches are bounded, idempotent and cannot claim script execution',async()=>{
+    const {db,sql}=database()
+    const key=crypto.randomUUID(),origin='https://test.example',base=origin+'/_load/'+key
+    const assets={fetch:async(url:string)=>new Response('data',{status:url.endsWith('play.js')?404:200})} as unknown as Fetcher
+    const id=await record(db,new Request(origin),undefined,now-500,'page','/','github',undefined,'',key)
+    const get=(path:string,at=now,init?:RequestInit)=>resourceResponse(new Request(base+path,init),db,assets,at)
+    const check=()=>sql.prepare('SELECT loads,flags FROM visit_events WHERE id=?').get(id!)
+    expect(instrument(home(origin,false),key).split('/_load/')).toHaveLength(4)
+    await get('/assets/app.js',now,{method:'HEAD'})
+    await get('/assets/app.js',now,{headers:{DNT:'1'}})
+    await get('/assets/app.js',now,{headers:{'Sec-Fetch-Site':'cross-site'}})
+    await get('/assets/app.js',now+120000)
+    await get('/assets/play.js')
+    expect(check()).toMatchObject({loads:0,flags:0})
+    await get('/style.css')
+    await get('/style.css')
+    expect(check()).toMatchObject({loads:1,flags:0})
+    await get('/assets/app.js')
+    await get('/favicon.svg')
+    expect(check()).toMatchObject({loads:7,flags:0})
+    const result=await summarize(db,options,now)
+    expect(result.assessments[1]).toMatchObject({profile:'assets',candidate:''})
+    expect(JSON.stringify(result)).not.toContain(key)
+    expect(result.eventCount).toBe(1)
   })
 })

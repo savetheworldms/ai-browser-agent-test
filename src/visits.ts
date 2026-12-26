@@ -1,3 +1,4 @@
+import {instrument,optedOut} from './resources'
 import {context} from './context'
 import {bad,keys,pick,uuid,json} from './http'
 import {entries,flags,type Entry} from './model'
@@ -16,15 +17,12 @@ export function referral(raw:string|null) {
     return names.reverse().find(n=>host===n||host.endsWith('.'+n))??'other'
   } catch {return 'other'}
 }
-function optedOut(req:Request) {
-  return req.headers.get('Sec-GPC')==='1'||req.headers.get('DNT')==='1'
-}
 function visitOf(req:Request,fallback:string) {
   try {return uuid(req.headers.get('X-Ahf-Visit'))} catch {return fallback}
 }
 
 export async function record(db:D1Database,req:Request,ip:string|undefined,at:number,
-    action:string,resource:string,via?:Entry,signal?:Signal,channel='') {
+    action:string,resource:string,via?:Entry,signal?:Signal,channel='',loadKey:string|null=null) {
   if(optedOut(req)) return
   try {
     const s=signal??await identify(db,req,ip)
@@ -33,10 +31,10 @@ export async function record(db:D1Database,req:Request,ip:string|undefined,at:nu
     const source=via??pick(req.headers.get('X-Ahf-Via')??'',entries,'unmarked')
     const country=ip?String(req.cf?.country??''):''
     await db.prepare(`INSERT INTO visit_events
-      (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel,network,client,navigation,campaign)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel,network,client,navigation,campaign,loads,load_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,visitOf(req,id),at,source,req.method==='GET'?referral(req.headers.get('Referer')):'none',
-        /^[A-Z]{2}$/.test(country)?country:'',resource,action,s.kind,s.provider,s.service,s.evidence,channel,network,client,navigation,campaign).run()
+        /^[A-Z]{2}$/.test(country)?country:'',resource,action,s.kind,s.provider,s.service,s.evidence,channel,network,client,navigation,campaign,loadKey?0:null,loadKey).run()
     return id
   } catch { /* Analytics must not prevent a receipt, check, or page load. */ }
 }
@@ -44,10 +42,11 @@ export async function pageEvent(res:Response,db:D1Database,req:Request,ip:string
     resource:string,via:Entry,s:Signal) {
   if(req.method!=='GET'||!res.ok||optedOut(req)) return res
   const html=res.headers.get('Content-Type')?.startsWith('text/html')
-  const id=await record(db,req,ip,at,html?'page':'file',resource,via,s)
-  if(!html||!id) return res
+  const key=html?crypto.randomUUID():null
+  const id=await record(db,req,ip,at,html?'page':'file',resource,via,s,'',key)
+  if(!key||!id) return res
   const body=(await res.text()).replace('<head>',`<head><meta name="ahf-page" content="${id}">`)
-  return new Response(body,{status:res.status,headers:res.headers})
+  return new Response(instrument(body,key),{status:res.status,headers:res.headers})
 }
 
 export async function observe(db:D1Database,req:Request,body:Record<string,unknown>,now:number) {

@@ -69,3 +69,26 @@ summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
 .visits-list td:last-child{min-width:165px}
 .classes button{text-align:center}
 .visits-list summary time{font-variant-numeric:tabular-nums}
+.pulse{background:linear-gradient(140deg,#fff 40%,#faf8ff)}
+.pulse .metrics{align-items:flex-start;margin:20px 0}
+.pulse .metrics span{font-size:14px}
+.pulse th{z-index:1}
+.pulse td:nth-child(3),.pulse td:last-child{white-space:normal;min-width:145px;overflow-wrap:anywhere}
+.pub-controls{border-top:1px solid var(--line);margin:18px 0 0;padding-top:14px}
+.pub-controls h3{margin:0;font:700 16px/1.35 system-ui}
+.pub-controls input{border:1px solid var(--line);max-width:100%}
+@media(max-width:680px){.pulse .metrics{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pub-controls label{width:100%;min-width:0}}
+@media(max-width:680px){
+  #pulse-table table,#pulse-table tbody{display:block}
+  #pulse-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #pulse-table tr{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:3px 8px;padding:12px 0;border-top:1px solid var(--line)}
+  #pulse-table td{border:none;min-width:0;padding:0;white-space:normal}
+  #pulse-table td:first-child{grid-column:1/-1;color:var(--muted);font-size:12px}
+  #pulse-table td:first-child:after{content:' UTC'}
+  #pulse-table td:nth-child(2){font-weight:700}
+  #pulse-table td:nth-child(3){grid-column:1;grid-row:3}
+  #pulse-table td:nth-child(4){grid-column:2;grid-row:2;font-weight:650;color:var(--purple)}
+  #pulse-table td:nth-child(4):before{content:'Визиты · '}
+  #pulse-table td:nth-child(5){text-align:right}
+  #pulse-table td:nth-child(6){grid-column:1/-1;color:var(--muted)}
+}

@@ -1,4 +1,4 @@
-import {guideTags,publicationTags,sourceLabel} from './model'
+import {guideTags,publicationTags,publishChannels,sourceLabel} from './model'
 import cat from './cat.svg'
 
 const paths = {
@@ -68,7 +68,7 @@ export function privacy() {
   return shell('Privacy — Agent High Five',`<header>${brand}</header><main class="prose"><h1>Privacy</h1>
 <p>We measure whether visitors can complete a browser test and bring back a code. We count requests by hour, resource, source label and client category. This includes requests to robots.txt and the sitemap. We also record short activity histories for the test, guides and playground, unless the request includes DNT or Global Privacy Control. In that case the basic counters and test records still work.</p>
 <h2>How activity is grouped</h2>
-<p>A random ID in session storage links pages and actions in this tab until 30 minutes of inactivity. The server records a broad network category or a recognized provider (based on Cloudflare’s network organization), a browser family, navigation category, allowlisted campaign and link labels, a publication number, event times, the name of the requested public resource, the country of the network when available, a source label and a broad referrer or a known site name. Without JavaScript, requests usually appear separately. We record whether JavaScript ran, whether scrolling, pointer or keyboard activity occurred, whether the page stayed visible for five seconds, touch and form activity, rough timing, the browser automation flag, and WebMCP availability, registration and use. We never collect keystrokes or pointer coordinates. These signals can be misleading. The private dashboard derives confidence and activity labels from saved events, including older visits. A missing signal stays unavailable. No network or browser label alone confirms an agent.</p>
+<p>A random ID in session storage links pages and actions in this tab until 30 minutes of inactivity. The server records a broad network category or a recognized provider (based on Cloudflare’s network organization), a browser family, navigation category, allowlisted campaign and link labels, a publication number, event times, the name of the requested public resource, the country of the network when available, a source label and a broad referrer or a known site name. Without JavaScript, requests usually appear separately. We record whether JavaScript ran, whether scrolling, pointer or keyboard activity occurred, whether the page stayed visible for five seconds, touch and form activity, rough timing, the browser automation flag, and WebMCP availability, registration and use. For the first two minutes, a separate random ticket in local resource paths lets us note requests for the main stylesheet, logo and script even when JavaScript does not run. It is specific to one page load. We compare request timing with other visits and publication times to highlight bursts. These patterns cannot prove who made a request. We never collect keystrokes or pointer coordinates. These signals can be misleading. The private dashboard derives confidence and activity labels from saved events, including older visits. A missing signal stays unavailable. No network or browser label alone confirms an agent.</p>
 <p>For supported services we check network ranges and signed requests against official directories. To prevent counting the same signature twice, we hold a digest until expiry and remove expired entries daily. No signature headers are retained.</p>
 <h2>What happens during a test?</h2>
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
@@ -104,13 +104,30 @@ export function admin() {
 <details><summary>Исходные сигналы сервера за весь период</summary><p>Все записанные события до фильтрации визитов по типу и метке. Столбец «Всего» включает запуски, ответы, приглашения и проверки кодов.</p><div id="signals" class="scroll"></div></details>
 <details id="link-builder"><summary>Ссылка для публикации</summary>
 <p>Выберите канал и свободный номер от 1 до 999. Используйте один номер для одной публикации. Метка общая для всех её читателей.</p>
-<div class="tools"><label>Канал<select id="link-via">${(['community','webmcp','catalogue','github','release','hn','reddit','linkedin','telegram','discord','research'] as const).map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}</select></label>
+<div class="tools"><label>Канал<select id="link-via">${publishChannels.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}</select></label>
 <label>Страница<select id="link-page"><option value="/benchmark">Бенчмарк</option><option value="/">Кот</option><option value="/playground">Тренажёр</option><option value="/developers">API</option><option value="/guides">Статьи</option></select></label>
 <label>Номер<input id="link-post" type="number" min="1" max="999" required value="1"></label></div>
-<div class="tools share-row"><input aria-label="Ссылка на публикацию" id="link-url" readonly><button type="button" id="link-copy">Скопировать</button></div><p id="link-status" role="status"></p></details>
+<div class="tools share-row"><input aria-label="Ссылка на публикацию" id="link-url" readonly><button type="button" id="link-copy">Скопировать</button></div><p id="link-status" role="status"></p>
+<div class="pub-controls"><h3>Отметка в журнале</h3>
+<p>Укажите момент публикации или правки этой ссылки. Пустое поле означает текущее время. Запись видна только в панели.</p>
+<div class="tools"><label>Событие<select id="pub-change"><option value="published">Публикация</option><option value="edited">Обновление</option></select></label>
+<label>Время UTC<input type="datetime-local" step="1" id="pub-date"></label>
+<button type="button" id="pub-save">Записать в журнал</button></div><p role="status" id="pub-status"></p></div></details>
 <details><summary>Как проверяем источники</summary>
 <p>Для старых визитов используем только сохранённые события. Сеть определяем по категории оператора, браузер — по заявленному семейству. Внешний переход без адреса распознаём по Sec-Fetch-Site. Метка публикации, UTM и реферер показываются отдельно.</p><p>Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.</p>
 <div id="directory-list" class="scroll"></div></details>
+</section>
+<section class="panel pulse">
+<div class="line"><h2>Серии запросов и публикации</h2><label>В маршрутах<select id="signal-filter">
+<option value="">Все визиты</option><option value="burst">Синхронные запросы</option><option value="after">После публикации</option>
+<option value="observed">Новая ссылка</option><option value="assets">Ресурсы без сигнала JS</option><option value="bare">Только HTML</option>
+<option value="legacy">До измерения ресурсов</option></select></label></div>
+<div class="metrics" id="pulse-stats"></div>
+<p>Серия — от трёх визитов к одной ссылке за 500 мс или два за 50 мс. Всплеск — от трёх визитов за минуту после появления или изменения ссылки. Группы могут пересекаться. Совпадение по времени не доказывает источник.</p>
+<div id="pulse-table" class="scroll"></div>
+<details><summary>Журнал публикаций</summary><p>Для новой нумерованной ссылки без записи за ориентир берём первое наблюдение в пределах срока хранения. Точное время можно добавить в разделе «Ссылка для публикации».</p><div id="pub-log" class="scroll"></div></details>
+<details><summary>Как загружалась страница</summary><div id="load-table" class="scroll"></div>
+<p>За первые две минуты учитываем запросы основного стиля, логотипа и скрипта. Загрузка скрипта и сигнал о его запуске учитываются отдельно. Когда измерение отсутствует, это видно в таблице.</p></details>
 </section>
 <section class="panel candidates">
 <div class="line"><h2>Возможные AI-агенты</h2><label>Показать<select id="candidate-type">
@@ -136,5 +153,5 @@ export function admin() {
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=5"><script defer src="/assets/admin.js?v=6"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=6"><script defer src="/assets/admin.js?v=7"></script>','ru')
 }

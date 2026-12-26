@@ -1,6 +1,6 @@
 import {skills,countPassed} from '../src/bench-model'
 import {journeys,profiles,type Profile} from '../src/journeys'
-import { flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
+import { loadBits, type Publication, flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const value=(id:string)=>el<HTMLSelectElement>(id).value
@@ -108,10 +108,13 @@ function logout() {
   selected=''
   el<HTMLSelectElement>('route-event').value=''
   el<HTMLSelectElement>('candidate-type').value=''
+  el<HTMLSelectElement>('signal-filter').value=''
+  el<HTMLInputElement>('pub-date').value=''
+  text('pub-status','')
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['networks','reassessed','candidates','candidate-count','bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
+  for(const id of ['pulse-stats','pulse-table','pub-log','load-table','networks','reassessed','candidates','candidate-count','bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {
@@ -156,6 +159,8 @@ document.addEventListener('visibilitychange',poll)
 addEventListener('pagehide',logout)
 setInterval(poll,15000)
 const evidence:Record<string,string>={
+  asset_fetch:'Запрошены ресурсы без сигнала запуска JS',rapid_group:'Запросы почти одновременно',
+  tagged_wave:'Всплеск по метке публикации',timing_only:'Совпало только время и страница',new_link:'Всплеск по новой ссылке',
   claude_ua_sail:'Имя и сеть SAIL',none:'Нет идентификатора сервиса',header_only:'Только заголовок',verified_ip:'Имя и официальная сеть',
   ip_mismatch:'Сеть не совпала',no_directory:'Нет свежего списка',check_unavailable:'Сбой проверки',conflict:'Противоречие',
   signed_host:'Подписан только домен',verified_signature:'Подпись проверена',signature_seen:'Повтор подписи',
@@ -187,6 +192,7 @@ const sourceParts=(e:VisitEvent)=>{
 const stage=(r:VisitEvent)=>r.action==='page'||r.action==='file'?pathNames[r.resource]??r.resource.split('/').pop()!:actionNames[r.action]
 const trace=(r:VisitEvent)=>{
   const list=[]
+  if(r.action==='page') list.push(loadLabel(r.loads))
   for(const [key,name] of Object.entries({js:'JS',visible:'Вкладка видна ≥5 с',edit:'Ввод в форму',touch:'Сенсорный экран',spaced:'Пауза ≥2,5 с',pointer:'касание / мышь',keyboard:'клавиатура',scroll:'прокрутка',
     webdriver:'WebDriver',registered:'WebMCP готов',failed:'ошибка WebMCP',invoked:'вызов WebMCP'})) {
     if(r.flags&flags[key as keyof typeof flags]) list.push(name)
@@ -196,8 +202,8 @@ const trace=(r:VisitEvent)=>{
   return list.join(' · ')||'—'
 }
 let cached:Report|undefined,selected:Profile|''=''
-el('all-visits').onclick=()=>{selected='';if(cached) renderVisits(cached)}
-el('candidate-type').onchange=el('route-event').onchange=()=>{if(cached) renderVisits(cached)}
+el('all-visits').onclick=()=>{selected='';el<HTMLSelectElement>('signal-filter').value='';if(cached) renderVisits(cached)}
+el('signal-filter').onchange=el('candidate-type').onchange=el('route-event').onchange=()=>{if(cached) renderVisits(cached)}
 function renderVisits(data:Report) {
   cached=data
   const filter=value('via')
@@ -225,6 +231,7 @@ function renderVisits(data:Report) {
     return button
   }))
   const chosen=visits.filter(v=>!selected||v.profile===selected)
+  renderPulses(chosen,data.publications??[])
   const candidates=visits.filter(v=>v.candidate)
   const count=(which:string)=>candidates.filter(v=>v.candidate===which).length
   text('candidate-count','Подтверждённые — '+count('confirmed')+' · Возможные — '+count('possible')+
@@ -254,7 +261,7 @@ function renderVisits(data:Report) {
   table('networks',['Сеть на входе','Семейство браузера','Страна сети','Визиты'],
     [...networks.values()].sort((a,b)=>b.n-a.n).map(r=>[r.labels[0]||'Нет данных',...r.labels.slice(1),r.n]))
   const event=value('route-event')
-  const matches=chosen.filter(v=>!event||v.rows.some(e=>event==='tool'?e.flags&flags.invoked:e.action===event))
+  const matches=chosen.filter(matchesSignal).filter(v=>!event||v.rows.some(e=>event==='tool'?e.flags&flags.invoked:e.action===event))
   text('route-total',`${selected?profiles[selected]:'Все категории'} · визиты — ${matches.length}. Раскройте визит для просмотра событий и оснований оценки.`)
   showRoutes('routes',matches)
 }
@@ -278,6 +285,8 @@ function showRoutes(id:string,visits:ReturnType<typeof journeys>) {
     const description=[evidence[reason],unique(rows.map(r=>r.network)),unique(rows.map(r=>r.client)),first.country,
       v.elapsed>0?'Наблюдали '+seconds(v.elapsed):'',v.firstInput!==null?'Первая активность через '+seconds(v.firstInput):'']
     summary.append(node('small',description.filter(Boolean).join(' · ')))
+    const details=signalDescription(v)
+    if(details) summary.append(node('small',details))
     const steps=rows.slice(0,8).map(stage).join(' → ')+(rows.length>8?' … +'+(rows.length-8):'')
     const trail=node('small',steps)
     trail.className='steps'
@@ -317,6 +326,8 @@ function publicationLink() {
   url.searchParams.set('post',post)
   el<HTMLInputElement>('link-url').value=valid?url.href:''
   el<HTMLButtonElement>('link-copy').disabled=!valid
+  el<HTMLButtonElement>('pub-save').disabled=!valid
+  text('pub-status','')
   text('link-status',valid?'':'Введите целое число от 1 до 999.')
 }
 for(const field of ['link-via','link-page','link-post']) el(field).oninput=publicationLink
@@ -327,3 +338,83 @@ el('link-copy').onclick=async()=>{
   catch {link.select();text('link-status','Скопируйте выделенную ссылку.')}
 }
 publicationLink()
+
+type Visit=ReturnType<typeof journeys>[number]
+function loadLabel(mask:number|null) {
+  if(mask==null)return 'Ресурсы не измерялись'
+  const names=[mask&loadBits.css?'CSS':'',mask&loadBits.image?'Логотип':'',mask&loadBits.script?'Скрипт':''].filter(Boolean)
+  return names.length?names.join(' + '):'Нет запросов ресурсов'
+}
+const changeNames={published:'Публикация',edited:'Правка',observed:'Первое наблюдение'}
+const pubName=(p:Publication)=>linkNames[p.via]+(p.post?' №'+p.post:'')
+const postDetail=(p:Publication)=>p.change==='observed'?'по первому запросу':p.tagged?'по метке':'только по времени'
+function signalDescription(v:Visit) {
+  const b=v.burst,p=v.after
+  const lines=[]
+  if(b) lines.push('Серия из '+b.count+' за '+b.span+' мс',...b.countries,...b.networks)
+  if(p) lines.push(pubName(p),changeNames[p.change]+' +'+seconds(p.delay),postDetail(p))
+  if(v.loads) lines.push(loadLabel(v.loads),v.bits&flags.js?'JS запущен':'Нет сигнала JS')
+  return lines.join(' · ')
+}
+function matchesSignal(v:Visit) {
+  switch(value('signal-filter')){
+    case 'burst':return !!v.burst
+    case 'after':return !!v.after&&v.after.change!=='observed'
+    case 'observed':return v.after?.change==='observed'
+    case 'assets':return !!v.loads&&!(v.bits&flags.js)
+    case 'bare':return v.loads===0&&!(v.bits&flags.js)
+    case 'legacy':return v.rows.some(e=>e.action==='page'&&e.loads==null)
+    default:return true
+  }
+}
+function renderPulses(visits:Visit[],posts:Publication[]) {
+  const series=new Map<string,(string|number)[]>(),windows=new Map<string,(string|number)[]>()
+  const resources=new Map<string,{n:number;js:number}>()
+  let correlated=0,unexecuted=0
+  for(const v of visits) {
+    const b=v.burst,p=v.after
+    if(b) {
+      const row=v.rows.find(r=>r.action==='page'&&r.at>=b.start&&r.at<=b.start+b.span)??v.first
+      series.set(JSON.stringify([b.start,row.resource,row.via,row.campaign]),[stamp(b.start),'Серия',row.resource,
+        b.count,b.span+' мс',[...b.countries,...b.networks].join(' · ')||'—'])
+    }
+    if(p&&p.count>=3) {
+      correlated++
+      windows.set(JSON.stringify([p.at,p.via,p.path,p.post]),[stamp(p.at),changeNames[p.change],pubName(p)+' · '+p.path,
+        p.count,'до 60 с',postDetail(p)])
+    }
+    for(const r of v.rows) if(r.action==='page') {
+      const key=loadLabel(r.loads),stats=resources.get(key)??{n:0,js:0}
+      stats.n++
+      if(r.flags&flags.js) stats.js++
+      else if(r.loads) unexecuted++
+      resources.set(key,stats)
+    }
+  }
+  metrics('pulse-stats',{'Серий':series.size,'Всплесков по ссылке':windows.size,'Визитов во всплесках':correlated,'Страниц с ресурсами без сигнала JS':unexecuted})
+  table('pulse-table',['Начало UTC','Событие','Ссылка','Визиты','Интервал','Признаки'],
+    [...series.values(),...windows.values()].sort((a,b)=>String(b[0]).localeCompare(String(a[0]))))
+  table('pub-log',['Время UTC','Событие','Источник','Страница','Сопоставление'],
+    posts.map(p=>[stamp(p.at),changeNames[p.change],pubName(p),p.path,postDetail(p)]))
+  table('load-table',['Запросы','Страницы','Сигнал JS','Без сигнала JS'],[...resources].map(([label,r])=>[label,r.n,r.js,r.n-r.js]))
+}
+el('pub-save').onclick=async()=>{
+  const field=el<HTMLInputElement>('pub-date')
+  const at=field.value?Date.parse(field.value+'Z'):Date.now()
+  if(!token||!field.validity.valid||!Number.isFinite(at)||at>Date.now()||Date.now()-at>30*86400000) {
+    text('pub-status','Укажите время за последние 30 дней в UTC.');return
+  }
+  const button=el<HTMLButtonElement>('pub-save')
+  button.disabled=true
+  try {
+    const response=await fetch('/api/admin/publications',{method:'POST',redirect:'error',
+      headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify({at:Math.floor(at/1000)*1000,post:Number(value('link-post')),via:value('link-via'),
+        path:value('link-page'),change:value('pub-change'),tagged:true})})
+    if(!response.ok)throw Error()
+    if(!token)return
+    text('pub-status','Запись сохранена за '+stamp(at)+' UTC.')
+    await refresh()
+  } catch {if(token)text('pub-status','Не удалось сохранить. Проверьте время UTC и авторизацию.')}
+  finally {button.disabled=!value('link-url')}
+}

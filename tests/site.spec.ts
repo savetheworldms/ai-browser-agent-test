@@ -547,7 +547,7 @@ test('local D1 retains recent actions after cleanup and runtime restart',async()
   const first=await getPlatformProxy<{DB:D1Database}>(config)
   try {
     const db=first.env.DB
-    for(const stmt of ['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
+    for(const stmt of ['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context','0006_traffic_signals'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
       await db.prepare(stmt.trim()).run()
     }
     const now=Date.now()
@@ -721,4 +721,69 @@ test('campaign origin, visit confidence, agent activity and link builder stay pr
   }
   await page.locator('#exit').click()
   for(const id of ['candidates','networks','reassessed','routes']) await expect(page.locator('#'+id)).toBeEmpty()
+})
+
+test('actual page resources are observed without JS and never generate extra visits',async({browser,page,request})=>{
+  const before=await report(request)
+  const noScript=await browser.newPage({javaScriptEnabled:false,userAgent:'Resource measurement test'})
+  await noScript.goto(origin+'/benchmark?via=reddit&post=843')
+  expect(await noScript.locator('header img').evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  const assets=await noScript.locator('link[rel="stylesheet"],header img,script[defer]').evaluateAll(nodes=>
+    nodes.map(n=>n.getAttribute('src')??n.getAttribute('href')??'').filter(h=>h.includes('/_load/')))
+  expect(assets).toHaveLength(3)
+  await noScript.close()
+  const check=async(post:number)=>{
+    const data=await report(request)
+    const row=data.events.find((e:any)=>e.campaign==='Публикация №'+post)
+    return {row,assessment:data.assessments[row?.visit],data}
+  }
+  await expect.poll(async()=> (await check(843)).row?.loads).toBe(3)
+  const first=await check(843)
+  expect(first.row.flags).toBe(0)
+  expect(first.assessment.profile).toBe('assets')
+  expect(first.data.eventCount).toBe(before.eventCount+1)
+  expect(JSON.stringify(first.data)).not.toContain(assets[0].split('/')[2])
+  await page.goto('/benchmark?via=reddit&post=844')
+  await expect.poll(async()=> (await check(844)).row?.loads).toBe(7)
+  expect((await check(844)).row.flags&flags.js).toBe(1)
+  const opted=await request.get('/benchmark',{headers:{'Sec-GPC':'1'}})
+  expect(await opted.text()).not.toContain('/_load/')
+  expect((await request.get('/_load/'+randomUUID()+'/admin')).status()).toBe(404)
+  expect((await request.get('/_load/'+randomUUID()+'/assets/admin.js')).status()).toBe(404)
+})
+
+test('publication journal rejects anonymous writes and explains tagged spikes in the owner dashboard',async({page,request})=>{
+  const url='/api/admin/publications'
+  const headers={Authorization:'Bearer '+process.env.AHF_TEST_TOKEN,Origin:origin}
+  const data={at:Date.now()-4000,via:'reddit',path:'/benchmark',post:853,change:'published',tagged:true}
+  expect((await request.post(url,{headers:{Origin:origin},data})).status()).toBe(401)
+  expect((await request.post(url,{headers:{...headers,Origin:'https://other.invalid'},data})).status()).toBe(403)
+  expect((await request.post(url,{headers,data:{...data,post:1000}})).status()).toBe(400)
+  for(let i=0;i<3;i++)await request.get('/benchmark?via=reddit&post=853')
+  const before=await report(request)
+  expect(Object.values(before.assessments).some((v:any)=>v.after?.post===853&&v.after.change==='observed'&&v.after.count===3)).toBe(true)
+  await page.goto('/admin')
+  await page.fill('#token',process.env.AHF_TEST_TOKEN!)
+  await page.locator('#login button').click()
+  await page.locator('#link-builder summary').click()
+  await page.selectOption('#link-via','reddit')
+  await page.fill('#link-post','853')
+  await page.fill('#pub-date',new Date(data.at).toISOString().slice(0,19))
+  await page.click('#pub-save')
+  await expect(page.locator('#pub-status')).toContainText('Запись сохранена')
+  await expect(page.locator('#pulse-table')).toContainText('по метке')
+  await page.selectOption('#signal-filter','after')
+  await expect(page.locator('#routes')).toContainText('Публикация №853')
+  const r=await report(request)
+  expect(Object.values(r.assessments).filter((v:any)=>v.after?.post===853&&v.after.change==='published'&&v.after.count===3)).toHaveLength(3)
+  expect(JSON.stringify(await (await request.get('/api/v1/stats')).json())).not.toMatch(/publications|load_key|after|Reddit/)
+  await page.locator('#link-builder summary').click()
+  for(const width of [1240,390]){
+    await page.setViewportSize({width,height:890})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+    if(process.env.AHF_LAYOUT_CHECK)await page.locator('.pulse').screenshot({path:'private/pulse-'+width+'.png'})
+  }
+  await page.click('#exit')
+  await expect(page.locator('#pulse-table')).toBeEmpty()
+  await expect(page.locator('#pub-log')).toBeEmpty()
 })

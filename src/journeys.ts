@@ -1,3 +1,4 @@
+import type {AfterPost,Burst} from './pulses'
 import {flags,type Kind,type VisitEvent} from './model'
 
 // A visit label is an interpretation, never authority to credit an action.
@@ -25,10 +26,12 @@ export const profiles={
   agent_verified:'Агент подтверждён',agent_hint:'Возможный агент',automation_likely:'Автоматизация',
   crawler_verified:'Краулер подтверждён',crawler:'Возможный краулер',fetcher:'Загрузчик',preview:'Превью / предзагрузка',
   human_likely:'Вероятно человек',interactive:'Взаимодействие',passive:'Браузер без ввода',discovery:'Служебный файл',
+  burst:'HTTP · синхронные запросы',post_wave:'HTTP · всплеск по ссылке',assets:'Ресурсы без сигнала JS',
   http:'Только HTTP',conflict:'Противоречие'
 }
 export type Profile=keyof typeof profiles
 export type Assessment={
+  burst?:Burst;after?:AfterPost;loads:number|null
   profile:Profile;confidence:'high'|'medium'|'low';reason:string;kind:Kind
   candidate:'confirmed'|'possible'|'automation'|''
   bits:number;elapsed:number;firstInput:number|null;completion:number|null;dataReads:number;pages:number
@@ -39,6 +42,7 @@ export function assess(rows:VisitEvent[]):Assessment {
   const {kind,reason}=infer(rows)
   let profile:Profile,why=reason
   const bits=rows.reduce((mask,r)=>mask|r.flags,0)
+  const loads=rows.reduce<number|null>((mask,r)=>r.loads==null?mask:(mask??0)|r.loads,null)
   const act=rows.some(r=>tasks.includes(r.action)||['practice_start','bench_start'].includes(r.action))
   const dataReads=rows.filter(r=>r.action==='file'&&(/\.(csv|json|xml|md|txt)$/.test(r.resource)||r.resource.startsWith('/api/v1/'))).length
   if(reason==='conflict') profile='conflict'
@@ -49,6 +53,8 @@ export function assess(rows:VisitEvent[]):Assessment {
     profile='interactive';why=act?'task_activity':'brief_input'
   } else if(bits&flags.js) {
     profile='passive';why=bits&flags.visible?'visible':'js_only'
+  } else if(loads) {
+    profile='assets';why='asset_fetch'
   } else if(rows.every(r=>r.action==='file'&&files.test(r.resource))) {
     profile='discovery';why='metadata'
   } else {profile='http';why=dataReads?'file_only':'http_only'}
@@ -64,7 +70,7 @@ export function assess(rows:VisitEvent[]):Assessment {
     if(r.first_input!=null) firstInput=Math.min(firstInput??Infinity,r.at-first+r.first_input)
     if(completion===null&&['high_five','practice_pass','bench_score'].includes(r.action)) completion=r.at-first
   }
-  return {profile,confidence:high?'high':medium?'medium':'low',reason:why,kind,candidate,bits,elapsed,firstInput,
+  return {profile,loads,confidence:high?'high':medium?'medium':'low',reason:why,kind,candidate,bits,elapsed,firstInput,
     completion,dataReads,pages:rows.filter(r=>r.action==='page').length}
 }
 export function journeys(events:VisitEvent[],calculated?:Record<number,Assessment>) {

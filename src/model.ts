@@ -26,8 +26,13 @@ export type Via = typeof vias[number]
 export type Channel = typeof channels[number]
 export interface Completion {ok: true; code: string; completed_at: string; channel: Channel}
 export interface Observation {start: number; end: number; windows: [number,number][]}
+export const loadBits={css:1,image:2,script:4} as const
+export const publishChannels=['community','webmcp','catalogue','github','release','hn','reddit','linkedin','telegram','discord','research'] as const
+export const publishPaths=['/benchmark','/','/playground','/developers','/guides'] as const
+export type Publication={at:number;via:Entry;path:string;post:number;change:'published'|'edited'|'observed';tagged:number}
 export const flags={js:1,pointer:2,keyboard:4,scroll:8,webdriver:16,supported:32,registered:64,failed:128,invoked:256,spaced:512,edit:1024,visible:2048,touch:4096} as const
 export type VisitEvent={
+  loads:number|null;firstSeen?:number|null
   network:string|null;client:string|null;navigation:string|null;campaign:string|null
   entryVia:Entry;entryRef:string;entryNav:string|null;entryCampaign:string|null;entryAt:number;landing:string
   visit:number;at:number;via:Entry;ref:string;country:string;resource:string;action:string;kind:Kind
@@ -37,6 +42,7 @@ export interface Report {
   directories:{provider:string;expires:number}[]
   events:VisitEvent[]
   assessments:Record<number,import('./journeys').Assessment>
+  publications:Publication[]
   eventPage:number
   eventCount:number
   evidenceCounts:{kind:Kind;service:string;evidence:string;n:number;pages:number;files:number;fives:number}[]

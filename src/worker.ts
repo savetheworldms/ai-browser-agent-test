@@ -1,3 +1,5 @@
+import {registerPublication} from './publications'
+import {resourceResponse} from './resources'
 import {discovery,landing} from './discovery'
 import {handleBench} from './benchmark'
 import {publishedPaths} from './guide-content'
@@ -22,7 +24,7 @@ const missing=()=>json({error:'run_not_found',message:'Unknown or expired test.'
 const tooMany=()=>json({error:'rate_limit',message:'Try again in one minute.'},429)
 const forbidden=()=>json({error:'forbidden',message:'Access denied.'},403)
 
-async function handle(req:Request,env:Env) {
+async function handle(req:Request,env:Env,ctx?:ExecutionContext) {
   const {pathname:path,searchParams:q,origin,hostname}=new URL(req.url)
   const {DB:db}=env
   const local=env.MODE!=='production' || ['127.0.0.1','localhost','[::1]'].includes(hostname)
@@ -32,13 +34,15 @@ async function handle(req:Request,env:Env) {
   const key=ip??'local'
   const now=Date.now(), cutoff=now-TTL
   const method=req.method
+  if(path.startsWith('/_load/')) return resourceResponse(req,db,env.ASSETS,now,ctx)
   if(method==='PUT'&&path==='/api/visit') {
     if(req.headers.get('Origin')!==origin) return forbidden()
     if(!(await env.BEACONS.limit({key})).success) return tooMany()
     return observe(db,req,await readBody(req),now)
   }
   const refresh=method==='POST'&&path==='/api/admin/refresh'
-  if(method==='GET'||method==='HEAD'||refresh) {
+  const publication=method==='POST'&&path==='/api/admin/publications'
+  if(method==='GET'||method==='HEAD'||refresh||publication) {
     const head=method==='HEAD'
     if(path==='/') {
       const response=content(head?null:home(publicOrigin,local,q.get('via')==='owner',local?'':env.GOOGLE_SITE_VERIFICATION))
@@ -69,7 +73,7 @@ async function handle(req:Request,env:Env) {
     }
     if(path==='/robots.txt') return content(head?null:`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nAllow: /api/v1/\nDisallow: /score/\nSitemap: ${publicOrigin}/sitemap.xml\n`,'text/plain')
     if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths,...publishedPaths,...landing].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
-    if((path==='/api/admin/summary'&&!head)||refresh) {
+    if((path==='/api/admin/summary'&&!head)||refresh||publication) {
       const token=env.ADMIN_TOKEN
       const auth=req.headers.get('Authorization')??''
       const encoder=new TextEncoder()
@@ -77,6 +81,10 @@ async function handle(req:Request,env:Env) {
       if(!token || token.length<32 || a.length!==b.length || !crypto.subtle.timingSafeEqual(a,b)) {
         if(!(await env.AUTH_FAIL.limit({key})).success) return tooMany()
         return json({error:'unauthorized',message:'Authentication required.'},401)
+      }
+      if(publication) {
+        if(req.headers.get('Origin')!==origin) return forbidden()
+        return registerPublication(db,await readBody(req),now)
       }
       if(refresh) {
         if(local||req.headers.get('Origin')!==origin) return forbidden()
@@ -163,8 +171,8 @@ async function handle(req:Request,env:Env) {
 }
 
 export default {
-  async fetch(req,env) {
-    try {return await handle(req,env)}
+  async fetch(req,env,ctx) {
+    try {return await handle(req,env,ctx)}
     catch(e) {
       if(e instanceof Invalid) return json({error:'invalid_request',message:'Check the request format.'},400)
       return json({error:'unavailable',message:'Service temporarily unavailable.'},503)
