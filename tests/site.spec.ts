@@ -508,6 +508,8 @@ test('owner journey links the guide, the cat and verification, but no raw code o
   expect(await dnt.text()).not.toContain('ahf-page')
 })
 test('early visits wait for handlers when the client script is slow',async({page})=>{
+  const requests:string[]=[]
+  page.on('request',req=>{if(req.url().includes('/api/'))requests.push(new URL(req.url()).pathname)})
   let resume!:()=>void
   const blocked=new Promise<void>(resolve=>{resume=resolve})
   await page.route('**/assets/app.js*',async route=>{await blocked;await route.continue()})
@@ -519,6 +521,8 @@ test('early visits wait for handlers when the client script is slow',async({page
   } finally {resume()}
   await page.locator('#five').click()
   await expect(page.locator('#status strong')).toHaveText(format)
+  expect(requests[0]).toBe('/api/visit')
+  expect(requests).toContain('/api/high-five')
 })
 test('rate limit enforces 429 with Retry-After',async({request})=>{
   const responses=await Promise.all(Array.from({length:34},()=>post(request,'verify',{code:'invalid'})))

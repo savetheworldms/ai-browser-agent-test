@@ -20,6 +20,7 @@ function touch() {
 export function visitHeaders():Record<string,string> {
   if(!page) return {}
   touch()
+  flush()
   return {'X-Ahf-Visit':visit,'X-Ahf-Via':via}
 }
 const started=performance.now()
@@ -41,8 +42,8 @@ export function webMcp(state:'supported'|'registered'|'failed'|'invoked') {
 }
 
 if(page) {
-  touch()
-  timer=window.setTimeout(flush,120)
+  // Link the page before a fast client can finish a task and close the tab.
+  flush()
   for(const [event,mask] of [['pointerdown',flags.pointer],['keydown',flags.keyboard],['scroll',flags.scroll]] as const) {
     addEventListener(event,e=>{
       if(!e.isTrusted||document.hidden||elapsed()>=idle) return
