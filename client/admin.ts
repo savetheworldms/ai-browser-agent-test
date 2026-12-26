@@ -7,7 +7,7 @@ const text=(id:string,s:string)=>{el(id).textContent=s}
 const stamp=(time:number)=>new Date(time).toISOString().slice(0,19).replace('T',' ')
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:1})
 const rate=(n:number,d:number)=>d?fmt(100*n/d)+'%':'—'
-const sources:Record<Via,string>={github:'GitHub',prompt:'Промпт',unmarked:'Без метки',owner:'Владелец'}
+const sources:Record<Via,string>={github:'GitHub',prompt:'Промпт',unmarked:'Без метки',owner:'Владелец',playground:'Тренажёр'}
 const labels:Record<Kind,string>={unknown:'Неизвестный',agent_hint:'Возможный агент',agent_verified:'Подтверждён',crawler:'Поисковый робот',fetcher:'Загрузчик'}
 const buttons={ui:'Кнопка',webmcp:'WebMCP'}
 function node(tag:string,label:string|number) {
@@ -43,7 +43,7 @@ function render(data:Report) {
   const target=el('target')
   target.replaceChildren(node('div','Внешние действия с подтверждённым источником'),node('h2',summary+' из 10'),node('p',status))
   if(obs) target.append(node('p',stamp(obs.start)+' — '+stamp(obs.end)+' UTC · исключено '+fmt(data.excluded/60000)+' мин'))
-  target.append(node('p',(['github','prompt','unmarked'] as Via[]).map(v=>sources[v]+' '+(goal.find(x=>x.via===v)?.n??0)).join('  ·  ')))
+  target.append(node('p',(['github','prompt','unmarked','playground'] as Via[]).map(v=>sources[v]+' '+(goal.find(x=>x.via===v)?.n??0)).join('  ·  ')))
   target.append(node('p',(data.directory?'Claude · UA + SAIL до '+stamp(data.directory)+' UTC.':'Проверка источника недоступна.')+' ChatGPT · только признак по заголовку.'))
   text('period',stamp(from)+' — '+stamp(at)+' UTC · по времени начала теста')
   metrics('funnel',{'Запущено':f.started,'Дали пять':f.completed,'Код проверили':f.verified,'В действие':rate(f.completed,f.started),'В проверку':rate(f.verified,f.completed)})
@@ -58,6 +58,14 @@ function render(data:Report) {
     r.first_verified_at?stamp(r.first_verified_at)+' UTC':'Нет'
   ]))
   table('split',['Вход','Клиент','Способ','Действий'],breakdown.map(r=>[sources[r.via],labels[r.action_class],buttons[r.channel],r.n]))
+  const {groups,traffic}=data.practice
+  const mission={form:'Посылка',table:'Таблица',booking:'Рейс'}
+  const entries={...sources,home:'Главная',catalog:'Каталог'}
+  const totalBy=(key:'started'|'finished'|'verified'|'agent')=>groups.reduce((sum,row)=>sum+row[key],0)
+  metrics('lab-metrics',{'Запустили':totalBy('started'),'Решили':totalBy('finished'),'Доля решений':rate(totalBy('finished'),totalBy('started')),'Источник подтверждён':totalBy('agent'),'Код проверили':totalBy('verified')})
+  table('lab-groups',['Задание','Вход','Старт','Решили','Сразу','Проверка кода','Подтв. агенты','Возможные'],groups.map(g=>[
+    mission[g.task],entries[g.via],g.started,g.finished,g.first_try,g.verified,g.agent,g.hints]))
+  table('lab-traffic',['Ресурс','Клиент','Запросы'],traffic.map(t=>[t.resource,labels[t.request_class],t.n]))
   const last=new Map<Kind,{n:number;time:number}>()
   let total=0
   for(const row of pages) {
@@ -75,7 +83,7 @@ function logout() {
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours']) el(id).replaceChildren()
+  for(const id of ['time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {

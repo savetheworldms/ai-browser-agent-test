@@ -1,4 +1,4 @@
-import {normalizeCode, vias, type Completion, type Channel, type Via} from '../src/model'
+import {normalizeCode, taskNames, type Task, vias, type Completion, type Channel, type Via} from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const main=document.querySelector('main')!
@@ -58,6 +58,7 @@ function show(data:Completion,animate=false) {
   }
 }
 function init() {
+  history.replaceState({...history.state,hasRun:true},'')
   return initializing??=post<Partial<Completion>>('runs',{run_id:runId,via,referrer_group:referral(),invitation:invite})
     .then(row=>{if(row.code) show(row as Completion);return true})
     .catch(error=>{
@@ -151,19 +152,19 @@ form.onsubmit=async event=>{
   event.preventDefault()
   const code=normalizeCode(input.value)
   verdict.className=''
-  if(!code) {verdict.textContent='Enter PAW and 12 code characters. Check for typos.';return}
+  if(!code) {verdict.textContent='Enter PAW or LAB and 12 code characters. Check for typos.';return}
   const submit=form.querySelector('button')!
   submit.disabled=true
   verdict.textContent='Checking…'
   try {
-    const data=await post<{valid:boolean;completed_at:string;channel:Channel}>('verify',{code})
+    const data=await post<{valid:boolean;completed_at:string;channel:Channel;task?:Task;edition?:string}>('verify',{code})
     if(normalizeCode(input.value)!==code) return
     if(!data.valid) {verdict.textContent='Code not found or expired.';return}
     const title=document.createElement('b'),detail=document.createElement('small')
-    title.textContent='Valid high five'
+    title.textContent=data.task?'Valid mission · '+taskNames[data.task]:'Valid high five'
     detail.textContent='This code confirms a completed action. It doesn’t identify who performed it.'
     verdict.className='success'
-    verdict.replaceChildren(title,data.completed_at.slice(0,19).replace('T',' ')+' UTC · '+(data.channel==='ui'?'Button':'WebMCP'),detail)
+    verdict.replaceChildren(title,data.completed_at.slice(0,19).replace('T',' ')+' UTC · '+(data.task?'Edition '+data.edition:data.channel==='ui'?'Button':'WebMCP'),detail)
   } catch (err) {
     verdict.textContent=message(err,"We couldn't check this code. Please try again.")
   } finally {submit.disabled=false}
@@ -195,5 +196,5 @@ async function register() {
 }
 addEventListener('pagehide',()=>{registration?.abort();registration=undefined})
 addEventListener('pageshow',e=>{if(e.persisted) void register()})
-void init()
+if(location.hash!=='#verify' || history.state?.hasRun || !['owner','playground'].includes(via)) void init()
 void register()

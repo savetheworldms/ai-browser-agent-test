@@ -1,3 +1,5 @@
+import {practicePage,practiceStart,practiceCheck,practiceSubmit,labPaths} from './practice'
+import { content,json,Invalid,bad,readBody,keys,uuid,pick,freshCode } from './http'
 import { channels, groups, HOUR, kinds, normalizeCode, TTL, vias, type Channel, type Via } from './model'
 import { cleanup, summarize } from './report'
 import { identify, refreshDirectory } from './source'
@@ -7,54 +9,6 @@ interface Env {
   ASSETS:Fetcher; DB:D1Database; ADMIN_TOKEN?:string; MODE:string; PUBLIC_ORIGIN:string
   OBSERVATION_START_UTC:string; EXCLUDE_WINDOWS_UTC:string
   STARTS:RateLimit; CHECKS:RateLimit; ACTIONS:RateLimit; AUTH_FAIL:RateLimit; INVITES:RateLimit
-}
-const headers = {
-  'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer',
-  'X-Frame-Options':'DENY',
-  'Content-Security-Policy':"default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'"
-}
-function content(body:string|null, type='text/html', hidden=false) {
-  return new Response(body,{headers:{...headers,'Content-Type':type+'; charset=utf-8',...(hidden?{'X-Robots-Tag':'noindex, nofollow'}:{})}})
-}
-function json(value:unknown,status=200) {
-  return Response.json(value,{status,headers:{...headers,'X-Robots-Tag':'noindex',...(status===429?{'Retry-After':'60'}:{})}})
-}
-class Invalid extends Error {}
-function bad():never {throw new Invalid()}
-async function readBody(req:Request) {
-  if(req.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase()!=='application/json'
-    || Number(req.headers.get('Content-Length'))>2048 || !req.body) bad()
-  const reader=req.body.getReader(), buffer=new Uint8Array(2048)
-  let size=0
-  for(;;) {
-    const {value,done}=await reader.read()
-    if(done) break
-    if(size+value.length>2048) {void reader.cancel();bad()}
-    buffer.set(value,size)
-    size+=value.length
-  }
-  try {
-    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(buffer.subarray(0,size)))
-    if(!data || typeof data!=='object' || Array.isArray(data)) bad()
-    return data as Record<string,unknown>
-  } catch {bad()}
-}
-function keys(obj:Record<string,unknown>, ...allowed:string[]) {
-  if(Object.keys(obj).some(k=>!allowed.includes(k))) bad()
-}
-function uuid(id:unknown) {
-  if(typeof id!=='string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) bad()
-  return id
-}
-function pick<T extends string>(raw:unknown,allowed:readonly T[],fallback?:T):T {
-  if(typeof raw==='string' && allowed.includes(raw as T)) return raw as T
-  if(typeof raw==='string' && fallback) return fallback
-  return bad()
-}
-function freshCode() {
-  const alphabet='23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const chars=Array.from(crypto.getRandomValues(new Uint8Array(12)),v=>alphabet[v&31]).join('')
-  return 'PAW-'+chars.match(/.{4}/g)!.join('-')
 }
 type Row={code:string|null;completed_at:number|null;channel:Channel|null}
 function result(row:Row) {
@@ -86,12 +40,16 @@ async function handle(req:Request,env:Env) {
             .bind(Math.floor(now/HOUR)*HOUR,via,signal.kind,now).run()
         } catch { /* Keep the instructions readable if analytics are unavailable. */ }
       }
-      return content(head?null:home(publicOrigin,local))
+      return content(head?null:home(publicOrigin,local,q.get('via')==='owner'))
+    }
+    if(path==='/llms.txt'||path.startsWith('/playground')) {
+      const page=await practicePage(req,db,publicOrigin,local,ip,now)
+      if(page) return page
     }
     if(path==='/admin') return content(head?null:admin(),'text/html',true)
     if(path==='/privacy') return content(head?null:privacy())
     if(path==='/robots.txt') return content(head?null:`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${publicOrigin}/sitemap.xml\n`,'text/plain')
-    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${publicOrigin}/</loc></url></urlset>`,'application/xml')
+    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
     if(path==='/api/admin/summary'&&!head) {
       const token=env.ADMIN_TOKEN
       const auth=req.headers.get('Authorization')??''
@@ -111,15 +69,19 @@ async function handle(req:Request,env:Env) {
     }
     if(!path.startsWith('/api/')) return env.ASSETS.fetch(req)
   }
-  const limits:Record<string,RateLimit>={'/api/runs':env.STARTS,'/api/high-five':env.ACTIONS,'/api/verify':env.CHECKS,'/api/invites':env.INVITES}
+  const limits:Record<string,RateLimit>={'/api/runs':env.STARTS,'/api/high-five':env.ACTIONS,'/api/verify':env.CHECKS,'/api/invites':env.INVITES,
+    '/api/playground/start':env.STARTS,'/api/playground/submit':env.ACTIONS}
   if(method!=='POST'||!Object.hasOwn(limits,path)) return json({error:'not_found',message:'Not found.'},404)
   if(req.headers.get('Origin')!==origin) return forbidden()
   if(!(await limits[path].limit({key})).success) return tooMany()
   const body=await readBody(req)
+  if(path==='/api/playground/start') return practiceStart(db,body,now)
+  if(path==='/api/playground/submit') return practiceSubmit(db,body,req.headers,ip,now)
   if(path==='/api/verify') {
     keys(body,'code')
     const code=typeof body.code==='string'?normalizeCode(body.code):null
     if(!code) bad()
+    if(code.startsWith('LAB-')) return practiceCheck(db,code,now)
     const [,state]=await db.batch<Row>([
       db.prepare(`UPDATE runs SET first_verified_at=? WHERE code=? AND first_verified_at IS NULL
         AND completed_at>?`).bind(now,code,cutoff),

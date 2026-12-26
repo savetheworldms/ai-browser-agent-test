@@ -10,6 +10,18 @@ Give a browser agent one small job. Ask it to high-five a space cat and bring ba
 
 The expected result is a page address and a code with the prefix `PAW` and three groups of four characters. Choose **Verify a code** to see the timestamp and reported action method. The code only confirms that the server recorded an action. It cannot identify the operator or show how they discovered the site. It expires after 30 days.
 
+## Local preview · browser agent playground
+
+This branch includes a [local practice site](http://127.0.0.1:8787/playground?via=owner). The public live link above covers the original high-five test. Start the local Worker before opening these links.
+
+| Browser skill | Daily mission |
+| --- | --- |
+| [Form filling](http://127.0.0.1:8787/playground/form?via=owner) | Transfer a mock parcel ID, destination, delivery speed and handling instructions. |
+| [Table extraction](http://127.0.0.1:8787/playground/table?via=owner) | Count the matching rows and add up their weight. Compare HTML with the CSV and JSON samples. |
+| [Multi-step selection](http://127.0.0.1:8787/playground/booking?via=owner) | Find the cheapest eligible flight and review a simulated booking. |
+
+Use **Copy all three tasks** to test a browser with access to this machine. Correct submissions earn verifiable LAB codes. [Compare replies](http://127.0.0.1:8787/playground?via=owner#compare) from two agents on the same UTC edition. Each mission counts once. The browser only sends extracted codes for verification. The [task index](http://127.0.0.1:8787/playground/tasks.json?via=owner) lists the current goals. See the [Russian walkthrough](docs/playground.md) for the measurement protocol.
+
 ## Run locally
 
 Use Node.js 24.24.0 and npm. The npm scripts also include a project-local Node runtime. No Cloudflare login is needed. On macOS with nvm, run the following from the project directory.

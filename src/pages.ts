@@ -8,18 +8,18 @@ const paths = {
   arrow:'<path d="M4 12h16m-7-7 7 7-7 7"/>',
   close:'<path d="m6 6 12 12M18 6 6 18"/>'
 }
-function icon(name:keyof typeof paths) {
+export function icon(name:keyof typeof paths) {
   return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
 }
-const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
-function shell(title:string,body:string,extra='',lang='en') {
+export const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
+export function shell(title:string,body:string,extra='',lang='en') {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css">${extra}</head><body>${body}</body></html>`
 }
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
-export function home(origin:string,local:boolean) {
+export function home(origin:string,local:boolean,owner=false) {
   return shell('AI Browser Agent Test — High Five a Cat',`
-<header>${brand}<nav><a href="#how">How it works</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
+<header>${brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
 <main data-origin="${origin}" data-local="${local}">
 <section class="hero">
 <h1>Can your AI agent <br><span>high-five</span> a cat?</h1>
@@ -29,6 +29,7 @@ ${cat}
 <div class="buttons"><button id="five" class="primary">${icon('hand')}<span>High five</span></button>
 <button id="prompt">${icon('copy')}<span>Copy test prompt</span></button></div>
 <p class="hint">No login. No purchase. One action per test.</p>
+<a class="more-tasks" href="/playground?via=${owner?'owner':'home'}">Try three daily missions ${icon('arrow')}</a>
 <noscript><p>This test needs an interactive browser with JavaScript enabled.</p></noscript>
 </div>
 <div id="status" role="status" aria-live="polite"></div>
@@ -41,7 +42,7 @@ ${cat}
 <form id="checker"><label for="code">Confirmation code</label>
 <div class="fields"><input id="code" placeholder="PAW-XXXX-XXXX-XXXX" aria-describedby="format" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" required>
 <button class="primary">Verify code ${icon('arrow')}</button></div>
-<small id="format">Look for PAW followed by 12 letters and numbers. Codes expire in 30 days.</small>
+<small id="format">Look for PAW or LAB followed by 12 letters and numbers. Codes expire in 30 days.</small>
 <div id="verdict" role="status" aria-live="polite"></div>
 </form>
 </div></section>
@@ -65,7 +66,8 @@ export function privacy() {
 <h2>What happens during a test?</h2>
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
 <p>Giving a high five records a code, time, reported method, client category, provider if known and how we classified it. We briefly use browser headers and network addresses to limit requests and check whether an action came from a supported agent browser. Our application does not store raw IPs, browser headers, full referral URLs or conversations.</p>
-<h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
+<h2>Playground</h2><p>We count requests for practice pages and sample files. A mission starts when you first edit or submit its form. We keep its random ID, date, task, entry category, start time, number of mistakes and completion details. The application checks your answers without saving the submitted values. Use only the fictional data shown. This tab can remember which missions you passed today.</p>
+<h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method, or the mission name and edition for a playground code. When you compare replies, your browser sends only the extracted LAB codes for verification. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
 <h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations and page counts in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
 <a href="/">Back to the test</a></main>${footer}`)
 }
@@ -78,7 +80,7 @@ export function admin() {
 <div id="data" hidden>
 <div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
 <div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option></select></label>
-<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="owner">Владелец</option></select></label>
+<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="owner">Владелец</option></select></label>
 <label><input type="checkbox" id="owner" checked> Свои тесты</label>
 <label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
 <section class="panel target" id="target"></section>
@@ -90,5 +92,8 @@ export function admin() {
 <select id="channel" aria-label="Способ"><option value="">Оба способа</option><option value="ui">Кнопка</option><option value="webmcp">WebMCP</option></select></div></div>
 <p id="breakdown"></p><div class="scroll" id="feed"></div><details><summary>Разбивка действий</summary><div class="scroll" id="split"></div></details></section>
 <section class="panel"><h2>Кто заходил</h2><p id="page-total"></p><div class="scroll" id="visits"></div><details><summary>Запросы HTML по часам</summary><div id="hours" class="scroll"></div></details></section>
+<section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
+<div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
+<details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
 </div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js"></script>','ru')
 }

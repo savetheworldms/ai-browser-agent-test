@@ -50,7 +50,15 @@ export async function summarize(db:D1Database, filters:{
       (SELECT i.id, max(r.started_at) opened, max(r.completed_at) done, max(r.first_verified_at) checked
        FROM invitations i LEFT JOIN runs r ON r.invitation=i.id
        WHERE i.created_at>=? AND i.created_at<=? GROUP BY i.id)`).bind(from,at),
-    db.prepare("SELECT expires FROM directory WHERE provider='anthropic' AND expires>?").bind(at)
+    db.prepare("SELECT expires FROM directory WHERE provider='anthropic' AND expires>?").bind(at),
+    db.prepare(`SELECT task,via,count(*) started,count(completed_at) finished,count(first_verified_at) verified,
+      sum(CASE WHEN completed_at IS NOT NULL AND mistakes=0 THEN 1 ELSE 0 END) first_try,
+      sum(CASE WHEN action_class='agent_verified' THEN 1 ELSE 0 END) agent,
+      sum(CASE WHEN action_class='agent_hint' THEN 1 ELSE 0 END) hints FROM practice
+      WHERE started_at>=? AND started_at<=? ${owner?'':"AND via!='owner'"} GROUP BY task,via`).bind(from,at),
+    db.prepare(`SELECT resource,request_class,sum(count) n FROM practice_counts
+      WHERE hour_utc>=? AND hour_utc<=? ${owner?'':"AND via!='owner'"} GROUP BY resource,request_class`)
+      .bind(Math.floor(from/HOUR)*HOUR,hour)
   ]
   if(!local && obs && at>=obs.start) {
     const {start,end,windows}=obs
@@ -60,10 +68,11 @@ export async function summarize(db:D1Database, filters:{
       ${windows.map(()=>'AND (started_at<? OR started_at>=?) AND (completed_at<? OR completed_at>=?)').join(' ')}
       GROUP BY via`).bind(start,end,at,start,...windows.flatMap(([a,b])=>[a,b,a,b])))
   }
-  const [funnel,breakdown,feed,pages,invites,directory,goal]=await db.batch<Record<string,unknown>>(queries)
+  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,goal]=await db.batch<Record<string,unknown>>(queries)
   return {local,at,from,hour,observation:obs,invalid,
     excluded:obs?.windows.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,at)-a),0)??0,
     directory:local?null:directory.results[0]?.expires??null,
+    practice:{groups:groups.results,traffic:traffic.results},
     funnel:funnel.results[0], breakdown:breakdown.results, feed:feed.results, pages:pages.results,
     invites:invites.results[0],goal:goal?.results??[]} as Report
 }
@@ -74,6 +83,8 @@ export async function cleanup(db:D1Database, now=Date.now()) {
     db.prepare('DELETE FROM runs WHERE completed_at<=? OR (completed_at IS NULL AND started_at<=?)').bind(cutoff,cutoff),
     db.prepare('DELETE FROM invitations WHERE created_at<=?').bind(cutoff),
     db.prepare('DELETE FROM page_counts WHERE hour_utc<=?').bind(cutoff),
-    db.prepare('DELETE FROM directory WHERE expires<=?').bind(now)
+    db.prepare('DELETE FROM directory WHERE expires<=?').bind(now),
+    db.prepare('DELETE FROM practice WHERE completed_at<=? OR (completed_at IS NULL AND started_at<=?)').bind(cutoff,cutoff),
+    db.prepare('DELETE FROM practice_counts WHERE hour_utc<=?').bind(cutoff)
   ])
 }

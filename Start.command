@@ -15,6 +15,7 @@ export WRANGLER_SEND_METRICS=false
 export WRANGLER_HIDE_BANNER=true
 npm run setup:local
 echo "Test   http://127.0.0.1:8787/"
+echo "Play   http://127.0.0.1:8787/playground?via=owner"
 echo "Admin  http://127.0.0.1:8787/admin"
 echo "Use the ADMIN_TOKEN value from .dev.vars. Stop with Ctrl+C."
 npm run dev

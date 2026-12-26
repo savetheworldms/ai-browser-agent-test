@@ -48,7 +48,7 @@ describe('provider evidence',()=>{
 // Exercise the same migrations and SQL as D1 against a private SQLite database.
 function database() {
   const sql=new DatabaseSync(':memory:')
-  sql.exec(readFileSync('migrations/0001_init.sql','utf8'))
+  sql.exec(['0001_init','0002_playground'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
   const db={
     prepare(query:string){
       const statement=sql.prepare(query)
@@ -131,4 +131,60 @@ test('no token is closed, no database means no code',async()=>{
   const response=await worker.fetch(req as any,{ACTIONS:{limit:()=>({success:true})}} as any)
   expect(response.status).toBe(503)
   expect(await response.text()).not.toContain('PAW-')
+})
+import {csv,dailySet,edition,grade} from '../src/missions'
+import {practiceStart,practiceSubmit,practiceCheck} from '../src/practice'
+
+describe('daily practice',()=>{
+  test('a year of stable editions, complete samples and one cheapest eligible flight',()=>{
+    for(let i=0;i<366;i++) {
+      const day=edition(now+i*DAY)
+      const fixture=dailySet(day)
+      expect(dailySet(day)).toEqual(fixture)
+      const {parcel,destination,rows,ready,flights,minSeats,before,best}=fixture
+      expect(new Set(rows.map(r=>r.id)).size).toBe(12)
+      expect(csv(rows).trim().split('\r\n')).toHaveLength(13)
+      expect(ready.length).toBeGreaterThan(0)
+      expect(rows.some(r=>r.destination===destination&&r.state==='Held')).toBe(true)
+      const subset=rows.filter(r=>r.state==='Ready'&&r.destination===destination)
+      const weight=subset.reduce((s,r)=>s+r.kg,0)
+      expect(grade('form',day,parcel)).toBe(true)
+      expect(grade('form',day,{...parcel,fragile:!parcel.fragile})).toBe(false)
+      expect(grade('table',day,{count:subset.length,weight})).toBe(true)
+      expect(grade('table',day,{count:subset.length,weight:weight+1})).toBe(false)
+      const allowed=flights.filter(f=>!f.stops&&f.seats>=minSeats&&f.departure<before)
+      expect(allowed.filter(f=>f.price<=best.price)).toEqual([best])
+      expect(flights.filter(f=>grade('booking',day,{flight:f.flight,confirmed:true}))).toEqual([best])
+    }
+  })
+  test('strict input, no arbitrary names, no unconfirmed booking',()=>{
+    const day=edition(now)
+    const {parcel,best}=dailySet(day)
+    expect(()=>grade('form',day,{...parcel,reference:'private details'})).toThrow()
+    expect(()=>grade('table',day,{count:1,weight:'12'})).toThrow()
+    expect(()=>grade('booking',day,{flight:best.flight,confirmed:false})).toThrow()
+    expect(()=>grade('form',day,{...parcel,code:'fake'})).toThrow()
+  })
+  test('midnight preserves open tasks, expiry precedes cleanup, no high-five credit',async()=>{
+    const {db,sql}=database()
+    const noon=Date.parse('2026-04-04T12:00Z'),start=noon+12*HOUR-100,after=start+1000,day=edition(start)
+    const run_id=crypto.randomUUID()
+    await practiceStart(db,{run_id,edition:day,via:'catalog',task:'form'},start)
+    const a=await practiceSubmit(db,{run_id,answer:dailySet(day).parcel},new Headers(),undefined,after)
+    const {receipt}=await a.json() as any
+    expect(receipt.edition).toBe(day)
+    expect(normalizeCode(receipt.code.toLowerCase())).toBe(receipt.code)
+    sql.exec("UPDATE practice SET action_class='agent_verified'")
+    await practiceCheck(db,receipt.code,after+1)
+    await practiceCheck(db,receipt.code,after+2)
+    expect(sql.prepare('SELECT first_verified_at AS t FROM practice').get()?.t).toBe(after+1)
+    const stats=await summarize(db,{...options,date:iso(noon),exclusions:'[]'},after+3)
+    expect(stats.funnel).toEqual({started:0,completed:0,verified:0})
+    expect(stats.goal).toEqual([])
+    expect(stats.practice.groups).toEqual([{task:'form',via:'catalog',started:1,finished:1,first_try:1,verified:1,agent:1,hints:0}])
+    expect(await (await practiceCheck(db,receipt.code,after+TTL)).json()).toEqual({valid:false})
+    await cleanup(db,after+TTL)
+    expect(sql.prepare('SELECT * FROM practice').all()).toEqual([])
+    sql.close()
+  })
 })

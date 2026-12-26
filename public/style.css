@@ -98,3 +98,9 @@ dialog .primary{min-height:48px}
 }
 @media(max-width:355px){.brand{font-size:16px}.brand img{width:26px;height:26px}.verify-link{padding-inline:7px}.verify-link svg{display:none}.intro span{display:inline}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+.more-tasks{display:none}
+@media(max-width:680px){
+ .lab-nav{display:none}
+ .more-tasks{display:inline-flex;align-items:center;gap:6px;color:#613acb;font-weight:800;font-size:14px;margin-top:12px}
+ .more-tasks svg{width:17px}
+}
