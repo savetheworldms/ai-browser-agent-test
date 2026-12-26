@@ -1,0 +1,94 @@
+import cat from './cat.svg'
+
+const paths = {
+  hand:'<path d="M7.5 12V5a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-1c-2.8 0-4.4-1.6-6-4L2 12.5c-1-2 1.5-3.5 3-2L7.5 13Z"/>',
+  copy:'<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4Q15 2 13 2H5Q2 2 2 5V13Q2 15 5 15"/>',
+  shield:'<path d="M12 2 21 5v6q0 7-9 11Q3 18 3 11V5Z"/><path d="m8 12 3 3 5-6"/>',
+  check:'<path d="m4 12 5 5L20 6"/>',
+  arrow:'<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  close:'<path d="m6 6 12 12M18 6 6 18"/>'
+}
+function icon(name:keyof typeof paths) {
+  return `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
+}
+const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
+function shell(title:string,body:string,extra='',lang='en') {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css">${extra}</head><body>${body}</body></html>`
+}
+const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
+export function home(origin:string,local:boolean) {
+  return shell('AI Browser Agent Test — High Five a Cat',`
+<header>${brand}<nav><a href="#how">How it works</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
+<main data-origin="${origin}" data-local="${local}">
+<section class="hero">
+<h1>Can your AI agent <br><span>high-five</span> a cat?</h1>
+<p class="intro">Give the cat a high five to get a fresh code. <span>Anyone with the code can check it here.</span></p>
+${cat}
+<div id="start">
+<div class="buttons"><button id="five" class="primary">${icon('hand')}<span>High five</span></button>
+<button id="prompt">${icon('copy')}<span>Copy test prompt</span></button></div>
+<p class="hint">No login. No purchase. One action per test.</p>
+<noscript><p>This test needs an interactive browser with JavaScript enabled.</p></noscript>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="result" hidden><div class="buttons"><button id="copy-code" class="primary">${icon('copy')}<span>Copy code</span></button><button id="reset">Start a new test</button></div></div>
+</section>
+<section class="verify-wrap" id="verify" aria-labelledby="verify-title">
+<div class="verify-card">
+<span class="seal">${icon('shield')}</span>
+<div><h2 id="verify-title">Verify a code</h2><p>Paste the code your agent brought back.</p></div>
+<form id="checker"><label for="code">Confirmation code</label>
+<div class="fields"><input id="code" placeholder="PAW-XXXX-XXXX-XXXX" aria-describedby="format" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" required>
+<button class="primary">Verify code ${icon('arrow')}</button></div>
+<small id="format">Look for PAW followed by 12 letters and numbers. Codes expire in 30 days.</small>
+<div id="verdict" role="status" aria-live="polite"></div>
+</form>
+</div></section>
+<section class="how" id="how">
+<h2>How it works</h2><p>Can my AI agent click a button and return a confirmation code?</p>
+<ol><li><b>Copy the prompt</b><p>Paste it into a browser agent. Opening this page alone never creates a code.</p></li>
+<li><b>Give a high five</b><p>Your agent presses the button or uses the WebMCP tool. The server records one action and issues a fresh code.</p></li>
+<li><b>Check the result</b><p>Enter the returned code here, even on another device. You’ll see the time and reported method of the action.</p></li></ol>
+</section></main>
+<dialog id="instructions" aria-labelledby="dialog-title">
+<button class="close" aria-label="Close">${icon('close')}</button><h2 id="dialog-title">Test prompt</h2>
+<p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
+${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
+<button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
+${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js"></script>`)
+}
+
+export function privacy() {
+  return shell('Privacy — Agent High Five',`<header>${brand}</header><main class="prose"><h1>Privacy</h1>
+<p>We measure whether visitors can complete a browser test and bring back a code. Reading the page only contributes to a count by hour, link category and client type.</p>
+<h2>What happens during a test?</h2>
+<p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
+<p>Giving a high five records a code, time, reported method, client category, provider if known and how we classified it. We briefly use browser headers and network addresses to limit requests and check whether an action came from a supported agent browser. Our application does not store raw IPs, browser headers, full referral URLs or conversations.</p>
+<h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
+<h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations and page counts in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
+<a href="/">Back to the test</a></main>${footer}`)
+}
+export function admin() {
+  return shell('Панель владельца · Agent High Five',`<header>${brand}<button id="exit" hidden>Выйти</button></header>
+<main class="dashboard">
+<form id="login" class="panel"><h1>Панель владельца</h1><label for="token">Секретный токен</label>
+<input id="token" autocomplete="off" type="password" required><button class="primary">Войти</button></form>
+<p id="error" role="alert"></p>
+<div id="data" hidden>
+<div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
+<div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option></select></label>
+<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="owner">Владелец</option></select></label>
+<label><input type="checkbox" id="owner" checked> Свои тесты</label>
+<label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
+<section class="panel target" id="target"></section>
+<p id="period"></p>
+<section class="panel"><h2>Воронка тестов</h2><div class="metrics" id="funnel"></div></section>
+<section class="panel"><h2>Приглашения</h2><p>По времени копирования, для всех источников. Одно приглашение учитывается один раз на каждом этапе.</p><div class="metrics" id="invites"></div></section>
+<section class="panel"><div class="line"><h2>Кто дал пять</h2>
+<div class="tools"><select id="kind" aria-label="Происхождение действия"><option value="">Все клиенты</option><option value="agent_verified">Подтверждённые</option><option value="agent_hint">Возможные агенты</option><option value="unknown">Неизвестные</option><option value="crawler">Роботы</option><option value="fetcher">Загрузчики</option></select>
+<select id="channel" aria-label="Способ"><option value="">Оба способа</option><option value="ui">Кнопка</option><option value="webmcp">WebMCP</option></select></div></div>
+<p id="breakdown"></p><div class="scroll" id="feed"></div><details><summary>Разбивка действий</summary><div class="scroll" id="split"></div></details></section>
+<section class="panel"><h2>Кто заходил</h2><p id="page-total"></p><div class="scroll" id="visits"></div><details><summary>Запросы HTML по часам</summary><div id="hours" class="scroll"></div></details></section>
+</div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js"></script>','ru')
+}

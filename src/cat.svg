@@ -1,0 +1,105 @@
+<svg class="cat" viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="cat-title">
+<title id="cat-title">Hey, agent! A little orange space cat raises a paw for a high five.</title>
+<defs>
+ <linearGradient id="glass" x2=".35" y2="1"><stop stop-color="#f8ffff"/><stop offset="1" stop-color="#9ee6fe"/></linearGradient>
+ <linearGradient id="fur" x2="0" y2="1"><stop stop-color="#ffc465"/><stop offset=".97" stop-color="#ff9950"/></linearGradient>
+ <linearGradient id="suit" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b69aff"/><stop offset="1" stop-color="#8261ed"/></linearGradient>
+ <path id="spark" d="M0 -16Q2 -3 13 0Q2 3 0 16Q-2 3 -13 0Q-2 -3 0 -16Z"/>
+ <path id="face" d="M208 150 Q202 119 207 84Q209 65 227 74L264 96Q303 84 346 96L384 73Q400 65 402 84Q408 122 401 150C431 207 383 239 306 239C219 239 181 203 208 150Z"/>
+ <clipPath id="mask"><use href="#face"/></clipPath>
+</defs>
+<ellipse cx="314" cy="331" rx="162" ry="14" fill="#dfd5fa" opacity=".8"/>
+<g stroke="#251e39" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round">
+ <!-- A tiny solar system -->
+ <g id="stars" stroke-width="2.8" fill="#ffd252">
+  <use href="#spark" transform="translate(145 201) scale(.96)"/>
+  <use href="#spark" transform="translate(508 79) scale(1.05)"/>
+  <use href="#spark" transform="translate(185 46) scale(.66)"/>
+  <use href="#spark" transform="translate(527 296) scale(.7)"/>
+  <use href="#spark" transform="translate(71 162) scale(.63)" fill="#bda5ff"/>
+  <use href="#spark" transform="translate(431 33) scale(.75)" fill="#bda5ff"/>
+  <circle cx="127" cy="273" r="4" fill="#ff875c"/><circle cx="553" cy="124" r="4" fill="#7c62ec"/>
+  <circle cx="147" cy="72" r="3" fill="#fff"/><circle cx="481" cy="313" r="3" fill="#fff"/>
+  <g transform="translate(83 248) rotate(-23)">
+    <circle r="23" fill="#b89aff"/>
+    <path d="M-20 1Q0 8 21 -1Q20 21 0 22Q-18 20 -20 1" stroke="none" fill="#9371ed"/>
+    <path d="M-15 -8Q-12 -14 -5 -16" stroke="white" fill="none" stroke-width="4"/>
+    <path d="M-23 -4C-51 -3 -48 10 0 10S51 -3 23 -4L22 1Q0 6 -22 1Z" fill="#ffcf54"/>
+  </g>
+  <g transform="translate(569 221) rotate(25)">
+    <ellipse rx="15" ry="15" fill="#ffa179"/><path d="M-6 -8Q0 -12 5 -9" fill="none" stroke="#fff1d2"/>
+    <circle cx="6" cy="2" r="4" fill="#df6448" stroke="none"/><circle cx="-2" cy="6" r="2" fill="#df6448" stroke="none"/>
+  </g>
+ </g>
+ <g transform="rotate(-8 104 118)">
+  <path d="M57 83H139C185 83 186 133 159 141L166 159L137 146H57C12 146 12 83 57 83Z" fill="#fff" stroke-width="3.3"/>
+  <text x="99" y="122" font-family="Nunito,sans-serif" font-size="21" font-weight="950" text-anchor="middle" stroke="none" fill="#251e39">Hey, agent!</text>
+ </g>
+ <!-- Tail, oxygen pack and boots -->
+ <path d="M263 315Q191 343 168 292Q158 266 169 245C179 225 210 235 207 256Q196 300 255 274Z" fill="url(#fur)"/>
+ <path d="M168 269Q181 261 191 270L167 280M177 300Q184 288 199 290L185 309M202 318Q200 304 214 298L218 322" fill="#cf6135" stroke="none"/>
+ <path d="M186 242Q175 247 175 258" stroke="#ffe0a6" fill="none" stroke-width="6"/>
+ <rect x="215" y="212" width="172" height="96" rx="27" fill="#7551da"/>
+ <path d="M248 326Q221 287 254 234H372Q399 279 375 326Z" fill="url(#suit)"/>
+ <path d="M232 293Q221 312 228 326Q231 335 257 335H279Q293 334 292 315Q290 284 256 282Z" fill="#fffaf4"/>
+ <path d="M337 321Q338 288 363 284Q392 279 402 305Q413 335 388 335H350Q337 335 337 321Z" fill="#fffaf4"/>
+ <path d="M230 321Q246 327 290 321M341 321Q371 327 403 319" fill="none" stroke-width="4"/>
+ <path d="M283 262H343V300H283Z" fill="#e1d8fc" stroke-width="4"/>
+ <rect x="293" y="275" width="20" height="9" rx="3" fill="#7de4d1" stroke-width="3"/>
+ <circle cx="329" cy="279.5" r="5" fill="#ff786b" stroke-width="3"/>
+ <path d="M244 247Q213 245 206 281Q205 297 232 305Q259 313 273 277L273 259Z" fill="url(#suit)"/>
+ <path d="M225 262Q216 264 214 279" fill="none" stroke="#e2d4ff" stroke-width="5"/>
+ <path d="M218 298Q220 275 243 272Q270 267 278 288Q285 310 266 316Q251 322 231 314Q221 311 218 298Z" fill="#fffaf4"/>
+ <path d="M237 315Q232 309 236 300M254 317Q249 312 252 302" stroke-width="3.7" fill="none"/>
+ <!-- Bubble helmet -->
+ <path d="M235 224Q211 259 306 269Q407 270 390 229Z" fill="#fff"/>
+ <path d="M259 254Q306 270 362 254" fill="none" stroke="#d2c2fa" stroke-width="6"/>
+ <path d="M304 56L300 22" fill="none"/>
+ <circle cx="300" cy="17" r="12" fill="#ff775d"/>
+ <circle cx="296" cy="13" r="3" fill="#fff" stroke="none"/>
+ <rect x="168" y="136" width="44" height="69" rx="17" fill="#ac90fd"/>
+ <path d="M185 153V187" stroke="#e8ddff" fill="none"/>
+ <path d="M306 39C227 39 180 91 180 158C180 224 230 251 306 251C385 251 434 222 434 158C434 90 382 39 306 39Z" fill="url(#glass)"/>
+ <path d="M205 102Q234 50 307 49M322 50L337 53" fill="none" stroke="white" stroke-width="8"/>
+ <use href="#face" fill="url(#fur)"/>
+ <g clip-path="url(#mask)" stroke="none">
+  <path d="M280 88Q286 113 279 117Q268 120 265 90M296 88Q297 126 306 126Q316 126 317 88M330 87Q326 116 334 117Q342 117 348 86" fill="#db6438"/>
+  <path d="M199 149Q237 152 233 161Q230 169 196 161M195 174Q223 173 222 180Q222 187 198 190M411 147Q379 152 381 161Q384 168 411 159" fill="#e46d38"/>
+  <path d="M191 193Q204 172 240 180Q270 190 288 161Q305 134 323 161Q342 191 374 179Q398 174 420 187L401 248H202Z" fill="#fffaf0"/>
+ </g>
+ <use href="#face" fill="none"/>
+ <path d="M222 126L221 90L250 109Q232 114 222 126M388 125L387 90L359 109Q379 114 388 125" fill="#ff9399" stroke-width="3.3"/>
+ <g id="eyes" fill="#251e39" stroke="none">
+  <ellipse cx="259" cy="158" rx="14" ry="17"/><ellipse cx="352" cy="158" rx="14" ry="17"/>
+  <g fill="#fff"><circle cx="255" cy="152" r="5"/><circle cx="348" cy="152" r="5"/><circle cx="264" cy="164" r="2.5"/><circle cx="357" cy="164" r="2.5"/></g>
+ </g>
+ <g stroke="none" fill="#ff99a0"><ellipse cx="239" cy="185" rx="14" ry="8"/><ellipse cx="369" cy="185" rx="14" ry="8"/></g>
+ <g fill="none" stroke-width="3.7">
+  <path d="M219 183L194 178M222 194L201 198M388 183L410 176M388 194L404 198"/>
+  <path d="M294 182Q305 192 317 181Q317 207 306 207Q295 207 294 182Z" fill="#ff8995"/>
+  <path d="M282 179Q294 193 305 178Q318 193 330 179" fill="#fffaf0"/>
+  <path d="M299 171Q305 168 311 171L305 177Z" fill="#251e39"/>
+ </g>
+ <!-- Raised arm, separately animated -->
+ <g id="paw">
+  <path d="M369 250Q397 239 417 212L463 244Q434 291 385 293Q366 290 364 271" fill="url(#suit)"/>
+  <path d="M386 254L409 239" stroke="#d2bdff" stroke-width="7"/>
+  <path d="M404 228L456 256L470 235L417 204Z" fill="#ffd75a" stroke-width="4"/>
+  <g transform="rotate(18 447 181)">
+   <path d="M402 199Q387 181 396 162Q401 151 413 155Q410 135 425 130Q435 127 441 139Q444 121 459 124Q475 126 473 148Q483 137 494 146Q508 156 499 179Q505 232 456 237Q414 243 402 199Z" fill="#ffad54"/>
+   <path d="M403 195C385 172 400 151 416 165Q412 141 426 140Q437 139 443 155Q450 128 461 135Q473 140 469 164Q489 143 494 166Q495 176 489 185Q498 219 458 229Q417 233 403 195Z" stroke="none" fill="#fffaf0"/>
+   <g fill="#ff91a5" stroke-width="3.6">
+    <ellipse cx="410" cy="175" rx="8" ry="11" transform="rotate(-19 410 175)"/>
+    <ellipse cx="430" cy="156" rx="9" ry="12" transform="rotate(-12 430 156)"/>
+    <ellipse cx="457" cy="154" rx="9" ry="12" transform="rotate(12 457 154)"/>
+    <ellipse cx="482" cy="170" rx="8" ry="11" transform="rotate(18 482 170)"/>
+    <path d="M420 203Q420 196 432 187Q447 164 462 187Q480 201 471 211Q464 217 454 214Q447 211 437 215Q419 219 420 203Z"/>
+   </g>
+  </g>
+  <path d="M472 105L480 90M495 115L510 101M511 138L529 133" fill="none" stroke-width="5"/>
+ </g>
+ <g id="burst" fill="#ffd052" stroke-width="3" opacity="0">
+  <use href="#spark" x="445" y="83"/><use href="#spark" x="547" y="175"/><use href="#spark" x="499" y="243"/>
+ </g>
+</g>
+</svg>
