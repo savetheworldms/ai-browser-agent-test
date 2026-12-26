@@ -20,15 +20,15 @@ export function shell(title:string,body:string,extra='',lang='en') {
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
 export function home(origin:string,local:boolean,owner=false) {
   return shell('AI Browser Agent Test — High Five a Cat',`
-<header>${brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
+<header>${owner?brand.replace('href="/"','href="/?via=owner"'):brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
 <main data-origin="${origin}" data-local="${local}">
 <section class="hero">
 <h1>Can your AI agent <br><span>high-five</span> a cat?</h1>
 <p class="intro">Give the cat a high five to get a fresh code. <span>Anyone with the code can check it here.</span></p>
 ${cat}
 <div id="start">
-<div class="buttons"><button id="five" class="primary">${icon('hand')}<span>High five</span></button>
-<button id="prompt">${icon('copy')}<span>Copy test prompt</span></button></div>
+<div class="buttons"><button id="five" class="primary" disabled>${icon('hand')}<span>High five</span></button>
+<button id="prompt" disabled>${icon('copy')}<span>Copy test prompt</span></button></div>
 <p class="hint">No login. No purchase. One action per test.</p>
 <a class="more-tasks" href="/playground?via=${owner?'owner':'home'}">Try three daily missions ${icon('arrow')}</a>
 <noscript><p>This test needs an interactive browser with JavaScript enabled.</p></noscript>
@@ -42,7 +42,7 @@ ${cat}
 <div><h2 id="verify-title">Verify a code</h2><p>Paste the code your agent brought back.</p></div>
 <form id="checker"><label for="code">Confirmation code</label>
 <div class="fields"><input id="code" placeholder="PAW-XXXX-XXXX-XXXX" aria-describedby="format" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" required>
-<button class="primary">Verify code ${icon('arrow')}</button></div>
+<button class="primary" disabled>Verify code ${icon('arrow')}</button></div>
 <small id="format">Look for PAW or LAB followed by 12 letters and numbers. Codes expire in 30 days.</small>
 <div id="verdict" role="status" aria-live="polite"></div>
 </form>
@@ -59,7 +59,7 @@ ${cat}
 <p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
 ${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
-${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=4"></script>`)
+${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=5"></script>`)
 }
 
 export function privacy() {

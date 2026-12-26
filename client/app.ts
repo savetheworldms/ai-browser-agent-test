@@ -97,6 +97,7 @@ function complete(channel:Channel) {
   return sending??=send(channel).finally(()=>{sending=undefined})
 }
 five.onclick=()=>void complete('ui').catch(()=>{})
+five.disabled=false
 el('reset').onclick=()=>{
   runId=crypto.randomUUID()
   remember()
@@ -146,6 +147,7 @@ el('prompt').onclick=()=>{
   dialog.showModal()
   void copyPrompt()
 }
+el<HTMLButtonElement>('prompt').disabled=false
 el('recopy').onclick=copyPrompt
 dialog.querySelector<HTMLButtonElement>('.close')!.onclick=()=>dialog.close()
 
@@ -172,6 +174,8 @@ form.onsubmit=async event=>{
     verdict.textContent=message(err,"We couldn't check this code. Please try again.")
   } finally {submit.disabled=false}
 }
+
+form.querySelector('button')!.disabled=false
 
 type Manager={registerTool:(tool:object,options:{signal:AbortSignal})=>void|Promise<void>;unregisterTool?:(name:string)=>void}
 let registration:AbortController|undefined
