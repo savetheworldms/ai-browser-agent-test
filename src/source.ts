@@ -28,7 +28,8 @@ export function parseSail(body:string, now:number):Directory {
 
 export async function refreshDirectory(db:D1Database) {
   try {
-    const res = await fetch('https://claude.com/.well-known/sail',{redirect:'error',signal:AbortSignal.timeout(6000)})
+    const res = await fetch('https://claude.com/.well-known/sail',{redirect:'manual',signal:AbortSignal.timeout(6000)})
+    // Workers supports manual redirects. Reject all non-2xx responses, including redirects.
     if (!res.ok) throw Error()
     const {prefixes,expires} = parseSail(await res.text(),Date.now())
     await db.prepare("INSERT OR REPLACE INTO directory VALUES ('anthropic',?,?)")
