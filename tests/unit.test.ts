@@ -48,7 +48,7 @@ describe('provider evidence',()=>{
 // Exercise the same migrations and SQL as D1 against a private SQLite database.
 function database() {
   const sql=new DatabaseSync(':memory:')
-  sql.exec(['0001_init','0002_playground','0003_visits','0004_benchmark'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
+  sql.exec(['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
   const db={
     prepare(query:string){
       const statement=sql.prepare(query)
@@ -371,4 +371,85 @@ test('benchmark result expiry and site-specific Google tag',async()=>{
   expect(sql.prepare('SELECT * FROM benchmarks').all()).toHaveLength(0)
   expect(home('https://test.example',false,false,'X'.repeat(30))).toContain('google-site-verification')
   expect(home('https://test.example',false,false,'"><script>')).not.toContain('google-site-verification')
+})
+
+import {context,networkName} from '../src/context'
+import {assess} from '../src/journeys'
+describe('visit explanations and attribution',()=>{
+  const base={at:now,resource:'/',action:'page',flags:0,kind:'unknown',service:'',span:0,
+    evidence:'none',first_input:null,channel:''} as VisitEvent
+  test('legacy rows are re-evaluated in reports without replacing originals or crediting the goal',async()=>{
+    const {db,sql}=database()
+    const insert=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,flags)
+      VALUES(?,?,?,'unmarked','none','',?,?,'unknown','unknown','','none',?)`)
+    insert.run('one','v1',now-200,'/','page',0)
+    insert.run('two','v2',now-200,'/','page',flags.js|flags.registered)
+    insert.run('three','v3',now-200,'/','page',flags.js|flags.pointer|flags.scroll)
+    insert.run('four','v3',now-100,'/','high_five',0)
+    insert.run('five','v4',now-100,'/sitemap.xml','file',0)
+    const result=await summarize(db,options,now)
+    expect(Object.values(result.assessments).map(r=>r.profile)).toEqual(['http','passive','interactive','discovery'])
+    expect(result.events.every(e=>e.network===null&&e.kind==='unknown')).toBe(true)
+    expect(result.assessments[3]).toMatchObject({confidence:'low',completion:100,candidate:''})
+    expect(result.goal).toEqual([])
+    expect(sql.prepare("SELECT count(*) n FROM visit_events WHERE kind='unknown' AND client IS NULL").get()?.n).toBe(5)
+  })
+  test('data requests, network, browser capabilities, prefetch and short clicks do not imply an agent',()=>{
+    for(const entry of [{network:'OpenAI'},{network:'Amazon / AWS',client:'Chromium'},
+      {resource:'/api/v1/flights',action:'file'},{flags:flags.js|flags.registered|flags.visible},
+      {flags:flags.pointer|flags.js,first_input:19},{kind:'automation_likely' as const,evidence:'prefetch'}]){
+      expect(assess([{...base,...entry}]).candidate).toBe('')
+    }
+    const bot={...base,flags:flags.js|flags.webdriver}
+    expect(assess([bot,{...base,action:'start'}]).candidate).toBe('')
+    expect(assess([bot,{...base,action:'high_five'}])).toMatchObject({candidate:'automation',confidence:'medium'})
+    expect(assess([{...base,channel:'webmcp'}])).toMatchObject({candidate:'possible',confidence:'medium'})
+    expect(assess([{...base,kind:'agent_verified',evidence:'verified_signature'},base])).toMatchObject({candidate:'confirmed',confidence:'high'})
+    expect(assess([{...base,evidence:'conflict',flags:flags.invoked}])).toMatchObject({profile:'conflict',candidate:''})
+  })
+  test('distinguishes official lists, previews, declared clients, conflicts and automation',async()=>{
+    const {db,sql}=database()
+    for(const [name,provider,kind] of [['Applebot','apple','crawler'],['CCBot','commoncrawl','crawler'],
+      ['PerplexityBot','perplexity','crawler'],['Perplexity-User','perplexityuser','fetcher']]){
+      sql.prepare('INSERT INTO directory VALUES(?,?,?)').run(provider,Date.now()+60000,'["192.0.2.0/24"]')
+      const req=new Request('https://example.test',{headers:{'User-Agent':'Mozilla/5.0 (compatible; '+name+'/1.2)'}})
+      expect(await identify(db,req,'192.0.2.9')).toMatchObject({kind,service:name,evidence:'verified_ip'})
+      expect((await identify(db,req,'198.51.100.1')).evidence).toBe('ip_mismatch')
+    }
+    const parse=(ua:string)=>classify(new Headers({'User-Agent':ua}))
+    expect(parse('Slackbot-LinkExpanding 1.0')).toMatchObject({service:'Slackbot-LinkExpanding',evidence:'preview_ua'})
+    expect(parse('meta-externalagent/1.1')).toMatchObject({kind:'crawler',evidence:'header_only'})
+    expect(parse('Bytespider')).toMatchObject({service:'Bytespider',evidence:'header_only'})
+    expect(parse('curl/8.1')).toMatchObject({service:'curl',kind:'automation_likely'})
+    expect(parse('Applebot/1.0 Bytespider')).toMatchObject({kind:'unknown',evidence:'conflict'})
+    expect(assess([{...base,...parse('Discordbot/2.0')}]).profile).toBe('preview')
+    expect(assess([{...base,...parse('CCBot/2.0'),evidence:'verified_ip'}]).profile).toBe('crawler_verified')
+  })
+  test('context keeps only labels and ignores spoofed or untrusted network and free-form input',()=>{
+    const req=new Request('https://test.example/?utm_source=private&post=abc',{headers:{
+      'User-Agent':'example Chrome/145.0 secret','Sec-Fetch-Site':'made-up','CF-ASN':'Amazon AWS'}})
+    expect(context(req,true)).toEqual({network:'',client:'Chromium',campaign:'',navigation:''})
+    Object.defineProperty(req,'cf',{value:{asOrganization:'Amazon.com, Inc. hidden organization'}})
+    expect(context(req,false).network).toBe('')
+    expect(context(req,true).network).toBe('Amazon / AWS')
+    expect(networkName('Google Cloud')).toBe('Google Cloud')
+    expect(networkName('T-Mobile')).toBe('Мобильный оператор')
+    expect(networkName('Comcast Cable')).toBe('Провайдер связи')
+    expect(networkName('Private organization')).toBe('Другая сеть')
+  })
+  test('first source survives report boundaries and a matching owner token never leaks',async()=>{
+    const {db}=database(),id=crypto.randomUUID()
+    const request=(path:string,origin=false)=>new Request('https://test.example/'+path,{headers:{'X-Ahf-Visit':id,
+      ...(origin?{'Sec-Fetch-Site':'cross-site',Referer:'https://github.com/x?private=1'}:{})}})
+    await record(db,request(''),undefined,now-DAY-200,'page','/','owner')
+    await record(db,request('benchmark?utm_source=github&post=7',true),undefined,now-DAY-100,'page','/benchmark','community')
+    await record(db,request(''),undefined,now-DAY+100,'page','/','unmarked')
+    await record(db,request(''),undefined,now-DAY+300,'high_five','/','unmarked')
+    const result=await summarize(db,{...options,owner:false},now)
+    expect(result.events).toHaveLength(2)
+    for(const e of result.events) expect(e).toMatchObject({entryVia:'community',entryNav:'cross-site',entryRef:'github.com',
+      entryCampaign:'UTM · GitHub · Публикация №7',landing:'/benchmark',via:'unmarked'})
+    expect(JSON.stringify(result.events)).not.toContain('private')
+    expect(JSON.stringify(result)).not.toContain(id)
+  })
 })

@@ -85,7 +85,7 @@ async function handle(req:Request,env:Env) {
       }
       const days=Number(q.get('days')??1)
       const eventPage=Number(q.get('page')??0)
-      if(![1,7,14].includes(days)||!Number.isInteger(eventPage)||eventPage<0||eventPage>3000) bad()
+      if(![1,7,14,30].includes(days)||!Number.isInteger(eventPage)||eventPage<0||eventPage>3000) bad()
       return json(await summarize(db,{days,eventPage,owner:q.get('owner')==='1',
         via:q.get('via')?pick(q.get('via'),vias):'',
         kind:q.get('kind')?pick(q.get('kind'),kinds):'',

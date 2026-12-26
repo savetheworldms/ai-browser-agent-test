@@ -1,3 +1,4 @@
+import {context} from './context'
 import {bad,keys,pick,uuid,json} from './http'
 import {entries,flags,type Entry} from './model'
 import {identify,type Signal} from './source'
@@ -8,7 +9,10 @@ export function referral(raw:string|null) {
   try {
     const host=new URL(raw).hostname
     const names=['github.com','google.com','bing.com','yandex.ru','duckduckgo.com','chatgpt.com',
-      'claude.ai','perplexity.ai','gemini.google.com','reddit.com','linkedin.com','x.com','t.co','t.me']
+      'claude.ai','perplexity.ai','github.io','githubusercontent.com','github.dev','browser-use.com',
+      'openai.com','copilot.microsoft.com','grok.com','you.com','poe.com','deepseek.com','brave.com',
+      'news.ycombinator.com','discord.com','slack.com','telegram.org','facebook.com','threads.net','bsky.app',
+      'google.co.uk','google.de','google.ru','google.fr','google.co.in','yandex.com','yahoo.com','baidu.com','kagi.com','gemini.google.com','reddit.com','linkedin.com','x.com','t.co','t.me']
     return names.reverse().find(n=>host===n||host.endsWith('.'+n))??'other'
   } catch {return 'other'}
 }
@@ -25,13 +29,14 @@ export async function record(db:D1Database,req:Request,ip:string|undefined,at:nu
   try {
     const s=signal??await identify(db,req,ip)
     const id=crypto.randomUUID()
+    const {network,client,navigation,campaign}=context(req,!!ip)
     const source=via??pick(req.headers.get('X-Ahf-Via')??'',entries,'unmarked')
     const country=ip?String(req.cf?.country??''):''
     await db.prepare(`INSERT INTO visit_events
-      (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel,network,client,navigation,campaign)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,visitOf(req,id),at,source,req.method==='GET'?referral(req.headers.get('Referer')):'none',
-        /^[A-Z]{2}$/.test(country)?country:'',resource,action,s.kind,s.provider,s.service,s.evidence,channel).run()
+        /^[A-Z]{2}$/.test(country)?country:'',resource,action,s.kind,s.provider,s.service,s.evidence,channel,network,client,navigation,campaign).run()
     return id
   } catch { /* Analytics must not prevent a receipt, check, or page load. */ }
 }
@@ -49,7 +54,7 @@ export async function observe(db:D1Database,req:Request,body:Record<string,unkno
   keys(body,'page','visit','flags','first','span')
   const page=uuid(body.page),visit=uuid(body.visit)
   const {flags:bits,first,span}=body
-  if(typeof bits!=='number'||!Number.isInteger(bits)||bits<1||bits>1023||!(bits&flags.js)||
+  if(typeof bits!=='number'||!Number.isInteger(bits)||bits<1||bits>8191||!(bits&flags.js)||
     typeof span!=='number'||!Number.isInteger(span)||span<0||span>lifetime||
     (first!==null&&(typeof first!=='number'||!Number.isInteger(first)||first<0||first>span))) bad()
   if(!optedOut(req)) {

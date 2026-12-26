@@ -89,7 +89,7 @@ export async function discovery(req:Request,db:D1Database,origin:string,ip:strin
       file.headers.set('Content-Disposition',`attachment; filename="cargo-${day}.csv"`)
       return file
     }
-    return jsonData({edition:edition(now),url:origin+'/benchmark'+tag,maximum:10,skills:skills.map((name,i)=>({name,task:rubric[i]})),
+    return jsonData({edition:edition(now),url:origin+'/benchmark'+(tag||'?via=api_index'),maximum:10,skills:skills.map((name,i)=>({name,task:rubric[i]})),
       cargo:origin+'/api/v1/cargo.csv'+dated,flights:origin+'/api/v1/flights'+dated})
   }
   const res=await response()

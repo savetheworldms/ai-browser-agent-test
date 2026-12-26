@@ -8,7 +8,7 @@ const raw='https://raw.githubusercontent.com/'+repo+'/main/public'
 await build({stdin:{contents:"export * from './src/guide-markdown'; export * from './src/model'",resolveDir:process.cwd()},
   platform:'node',bundle:true,format:'esm',outfile:'.wrangler/guide-renderer.mjs'})
 const {guideIds,guideFiles,guideMarkdown,repositoryNotes}=await import('../.wrangler/guide-renderer.mjs')
-const {index,catalog,cat,title}=repositoryNotes(origin,raw)
+const {index,catalog,title}=repositoryNotes(origin,raw)
 mkdirSync('guides',{recursive:true})
 for(const id of guideIds) {
   writeFileSync('guides/'+guideFiles[id].slug+'.md',guideMarkdown(id,origin,'github',raw))
@@ -22,11 +22,11 @@ writeFileSync('llms.txt',[
   '',
   '## Browser tests',
   '',
-  '- [High five a space cat]('+cat+'): Optional single click and a verifiable PAW code.',
-  '- [Ten-skill benchmark]('+origin+'/benchmark?via=github): Optional daily test with a shareable result.',
-  '- [Public API]('+origin+'/developers?via=github): Read-only datasets and OpenAPI.',
-  '- [Observatory]('+origin+'/observatory?via=github): Seven completed UTC days of grouped statistics.',
-  '- [Daily missions]('+origin+'/playground?via=github_guides): Forms, data extraction and flight selection.',
+  '- [High five a space cat]('+origin+'/?via=github_llms): Optional single click and a verifiable PAW code.',
+  '- [Ten-skill benchmark]('+origin+'/benchmark?via=github_llms): Optional daily test with a shareable result.',
+  '- [Public API]('+origin+'/developers?via=github_llms): Read-only datasets and OpenAPI.',
+  '- [Observatory]('+origin+'/observatory?via=github_llms): Seven completed UTC days of grouped statistics.',
+  '- [Daily missions]('+origin+'/playground?via=github_llms): Forms, data extraction and flight selection.',
   '',
   '## '+title,
   '',

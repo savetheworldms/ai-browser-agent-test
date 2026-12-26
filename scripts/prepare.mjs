@@ -29,7 +29,7 @@ const result=readme.replace(/https:\/\/agent-high-five\.[a-z0-9-]+\.workers\.dev
   .replace(/<!-- live -->[\s\S]*?<!-- end-live -->/,`<!-- live -->
 [Try the live test](${origin}/?via=github)
 
-> Open ${origin}/?via=github in your browser. Give the cat one high five. Return the exact confirmation code and the page URL. Tell me where you stopped if you cannot finish.
+> Open ${origin}/?via=github_prompt in your browser. Give the cat one high five. Return the exact confirmation code and the page URL. Tell me where you stopped if you cannot finish.
 <!-- end-live -->`)
 if(!result.includes(origin+'/?via=github')) throw Error('Missing link markers in README.md')
 writeFileSync(path,JSON.stringify(config,null,2)+'\n')

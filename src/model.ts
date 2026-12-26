@@ -11,7 +11,13 @@ export type RepoGuideId=`github_${'fares'|'csv'|'updates'|'retry'}`
 export const repoTag=(id:GuideId)=>id.replace(/^guide_/,'github_') as RepoGuideId
 export const guideTags=['guides','github_guides',...guideIds,...guideIds.map(repoTag)] as const
 export const isGuideTag=(via:string)=>guideTags.some(t=>t===via)
-export const vias = ['github','prompt','owner','unmarked','playground','benchmark','community','catalogue','release',...guideTags] as const
+export const publications={
+  webmcp:'WebMCP · заявка №138',github_bench:'GitHub · протокол теста',github_prompt:'GitHub · задание из README',
+  github_llms:'GitHub · llms.txt',llms:'Сайт · llms.txt',api_index:'API · список заданий',
+  hn:'Hacker News',reddit:'Reddit',linkedin:'LinkedIn',telegram:'Telegram',discord:'Discord',research:'Публикация исследования'
+} as const
+export const publicationTags=Object.keys(publications) as (keyof typeof publications)[]
+export const vias = ['github','prompt','owner','unmarked','playground','benchmark','community','catalogue','release',...publicationTags,...guideTags] as const
 export const groups = ['github','search','ai','other','none'] as const
 export const channels = ['ui','webmcp'] as const
 export const kinds = ['unknown','human_likely','automation_likely','crawler','fetcher','agent_hint','agent_verified'] as const
@@ -20,14 +26,17 @@ export type Via = typeof vias[number]
 export type Channel = typeof channels[number]
 export interface Completion {ok: true; code: string; completed_at: string; channel: Channel}
 export interface Observation {start: number; end: number; windows: [number,number][]}
-export const flags={js:1,pointer:2,keyboard:4,scroll:8,webdriver:16,supported:32,registered:64,failed:128,invoked:256,spaced:512} as const
+export const flags={js:1,pointer:2,keyboard:4,scroll:8,webdriver:16,supported:32,registered:64,failed:128,invoked:256,spaced:512,edit:1024,visible:2048,touch:4096} as const
 export type VisitEvent={
+  network:string|null;client:string|null;navigation:string|null;campaign:string|null
+  entryVia:Entry;entryRef:string;entryNav:string|null;entryCampaign:string|null;entryAt:number;landing:string
   visit:number;at:number;via:Entry;ref:string;country:string;resource:string;action:string;kind:Kind
   provider:string;service:string;evidence:string;channel:string;flags:number;first_input:number|null;span:number
 }
 export interface Report {
   directories:{provider:string;expires:number}[]
   events:VisitEvent[]
+  assessments:Record<number,import('./journeys').Assessment>
   eventPage:number
   eventCount:number
   evidenceCounts:{kind:Kind;service:string;evidence:string;n:number;pages:number;files:number;fives:number}[]
@@ -65,7 +74,7 @@ export interface PracticeReport {
 
 export function sourceLabel(via:Via) {
   const names:Partial<Record<Via,string>>={github:'GitHub · README',prompt:'Промпт',unmarked:'Без метки',
-    benchmark:'Бенчмарк',community:'Сообщество',catalogue:'Каталог WebMCP',release:'Релиз GitHub',
+    benchmark:'Бенчмарк',community:'Browser Use · обсуждение',catalogue:'LeanMCP · каталог WebMCP',...publications,release:'Релиз GitHub',
     owner:'Владелец',playground:'Тренажёр',guides:'Сайт · Статьи',github_guides:'GitHub · Статьи'}
   const id=guideIds.find(key=>via===key||via===repoTag(key))
   if(id) return (via===id?'Сайт · ':'GitHub · ')+guideFiles[id].label

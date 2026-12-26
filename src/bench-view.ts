@@ -12,7 +12,7 @@ export function frame(title:string,description:string,path:string,origin:string,
     <a href="/benchmark${tag}">Benchmark</a><a href="/observatory${tag}">Observatory</a><a href="/developers${tag}">API</a></nav></header>
     <main class="mission">${body}</main>
     <footer><span>Agent High Five</span><a href="/guides${tag}">Field notes</a><a href="/privacy">Privacy</a></footer>`,
-    `${meta}<link rel="stylesheet" href="/mission.css?v=1">${client?'<script defer src="/assets/'+client+'.js?v=1"></script>':''}`)
+    `${meta}<link rel="stylesheet" href="/mission.css?v=1">${client?'<script defer src="/assets/'+client+'.js?v=2"></script>':''}`)
 }
 const input=(name:typeof fields[number],label:string,mode='text')=>`<label>${label}<input name="${name}" maxlength="64" inputmode="${mode}" autocomplete="off" spellcheck="false"></label>`
 const select=(name:string,label:string,items:string[])=>`<label>${label}<select name="${name}"><option value="">Select…</option>${items.map(i=>`<option>${i}</option>`).join('')}</select></label>`

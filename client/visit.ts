@@ -44,13 +44,24 @@ export function webMcp(state:'supported'|'registered'|'failed'|'invoked') {
 if(page) {
   // Link the page before a fast client can finish a task and close the tab.
   flush()
-  for(const [event,mask] of [['pointerdown',flags.pointer],['keydown',flags.keyboard],['scroll',flags.scroll]] as const) {
+  // One coarse visibility signal per page. Never collect field values or key codes.
+  let visibilityTimer=0
+  function visible() {
+    clearTimeout(visibilityTimer)
+    if(!document.hidden&&!(bits&flags.visible)) visibilityTimer=window.setTimeout(()=>{
+      if(!document.hidden) {bits|=flags.visible;flush()}
+    },5000)
+  }
+  visible()
+  document.addEventListener('visibilitychange',visible)
+  for(const [event,mask] of [['pointerdown',flags.pointer],['keydown',flags.keyboard],['scroll',flags.scroll],['input',flags.edit]] as const) {
     addEventListener(event,e=>{
       if(!e.isTrusted||document.hidden||elapsed()>=idle) return
       const previous=bits
       first??=elapsed()
       if(elapsed()-first>=2500) bits|=flags.spaced
       bits|=mask
+      if(e instanceof PointerEvent&&e.pointerType==='touch') bits|=flags.touch
       if(previous!==bits) {
         clearTimeout(timer)
         timer=window.setTimeout(flush,350)

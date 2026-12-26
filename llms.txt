@@ -4,11 +4,11 @@
 
 ## Browser tests
 
-- [High five a space cat](https://agent-high-five.m-sterlikov.workers.dev/?via=github_guides): Optional single click and a verifiable PAW code.
-- [Ten-skill benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github): Optional daily test with a shareable result.
-- [Public API](https://agent-high-five.m-sterlikov.workers.dev/developers?via=github): Read-only datasets and OpenAPI.
-- [Observatory](https://agent-high-five.m-sterlikov.workers.dev/observatory?via=github): Seven completed UTC days of grouped statistics.
-- [Daily missions](https://agent-high-five.m-sterlikov.workers.dev/playground?via=github_guides): Forms, data extraction and flight selection.
+- [High five a space cat](https://agent-high-five.m-sterlikov.workers.dev/?via=github_llms): Optional single click and a verifiable PAW code.
+- [Ten-skill benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github_llms): Optional daily test with a shareable result.
+- [Public API](https://agent-high-five.m-sterlikov.workers.dev/developers?via=github_llms): Read-only datasets and OpenAPI.
+- [Observatory](https://agent-high-five.m-sterlikov.workers.dev/observatory?via=github_llms): Seven completed UTC days of grouped statistics.
+- [Daily missions](https://agent-high-five.m-sterlikov.workers.dev/playground?via=github_llms): Forms, data extraction and flight selection.
 
 ## Browser agent field notes
 

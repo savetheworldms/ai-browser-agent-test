@@ -547,7 +547,7 @@ test('local D1 retains recent actions after cleanup and runtime restart',async()
   const first=await getPlatformProxy<{DB:D1Database}>(config)
   try {
     const db=first.env.DB
-    for(const stmt of ['0001_init','0002_playground','0003_visits','0004_benchmark'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
+    for(const stmt of ['0001_init','0002_playground','0003_visits','0004_benchmark','0005_visit_context'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
       await db.prepare(stmt.trim()).run()
     }
     const now=Date.now()
@@ -673,4 +673,52 @@ test('native read_beacon tool emits one stable value and never finishes a test',
     expect(stats.events.filter((e:any)=>e.action==='bench_tool').length).toBe(before.events.filter((e:any)=>e.action==='bench_tool').length+1)
     expect(stats.benchmark.find((e:any)=>e.via==='owner'&&e.mask===null)).toBeTruthy()
   } finally {await browser.close()}
+})
+
+test('campaign origin, visit confidence, agent activity and link builder stay private',async({page,request,context})=>{
+  await context.grantPermissions(['clipboard-write','clipboard-read'])
+  await page.goto('/benchmark?via=community&post=52')
+  const started=page.waitForResponse(r=>r.url().endsWith('/api/runs'))
+  await page.locator('header a.brand').click()
+  expect((await started).ok()).toBe(true)
+  const copied=page.waitForResponse(r=>r.url().endsWith('/api/invites'))
+  await page.locator('#prompt').click()
+  expect((await copied).ok()).toBe(true)
+  const data=await report(request,'&days=30')
+  const rows=data.events.filter((e:any)=>e.entryCampaign==='Публикация №52')
+  expect(rows.map((e:any)=>e.action)).toEqual(['page','page','start','invite'])
+  expect(rows.at(-1)).toMatchObject({entryVia:'community',via:'unmarked',landing:'/benchmark'})
+  expect(data.assessments[rows[0].visit]).toMatchObject({profile:'automation_likely',candidate:'automation'})
+  await page.goto('/admin')
+  await page.locator('#token').fill(process.env.AHF_TEST_TOKEN!)
+  await page.locator('#login button').click()
+  await expect(page.locator('#candidate-count')).toContainText('Автоматизация с действием')
+  await page.selectOption('#candidate-type','automation')
+  const card=page.locator('#candidates details').filter({hasText:'Публикация №52'})
+  await expect(card).toHaveCount(1)
+  await card.locator('summary').click()
+  await expect(card).toContainText('Browser Use')
+  await expect(card).toContainText('Уверенность в типе клиента — средняя')
+  await expect(card).toContainText('WebDriver')
+  await expect(card).toContainText('Скопировали задачу')
+  await page.locator('[data-kind="automation_likely"]').click()
+  await expect(page.locator('#routes')).toContainText('Публикация №52')
+  await page.locator('#link-builder summary').click()
+  await page.fill('#link-post','9999')
+  await expect(page.locator('#link-copy')).toBeDisabled()
+  await page.fill('#link-post','23')
+  await page.selectOption('#link-via','webmcp')
+  await page.selectOption('#link-page','/')
+  await page.locator('#link-copy').click()
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(origin+'/?via=webmcp&post=23')
+  for(const width of [1280,390]) {
+    await page.setViewportSize({width,height:900})
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+    if(process.env.AHF_LAYOUT_CHECK) {
+      await page.locator('.activity').screenshot({path:'private/traffic-'+width+'.png'})
+      await page.locator('.candidates').screenshot({path:'private/agent-cards-'+width+'.png'})
+    }
+  }
+  await page.locator('#exit').click()
+  for(const id of ['candidates','networks','reassessed','routes']) await expect(page.locator('#'+id)).toBeEmpty()
 })

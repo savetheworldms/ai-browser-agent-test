@@ -1,4 +1,4 @@
-import {guideTags,sourceLabel} from './model'
+import {guideTags,publicationTags,sourceLabel} from './model'
 import cat from './cat.svg'
 
 const paths = {
@@ -61,14 +61,14 @@ ${cat}
 <p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
 ${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
-${footer}`,`${verify}<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=6"></script>`)
+${footer}`,`${verify}<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=7"></script>`)
 }
 
 export function privacy() {
   return shell('Privacy — Agent High Five',`<header>${brand}</header><main class="prose"><h1>Privacy</h1>
 <p>We measure whether visitors can complete a browser test and bring back a code. We count requests by hour, resource, source label and client category. This includes requests to robots.txt and the sitemap. We also record short activity histories for the test, guides and playground, unless the request includes DNT or Global Privacy Control. In that case the basic counters and test records still work.</p>
 <h2>How activity is grouped</h2>
-<p>A random ID in session storage links pages and actions in this tab until 30 minutes of inactivity. The server records event times, the name of the requested public resource, the country of the network when available, a source label and a broad referrer or a known site name. Without JavaScript, requests usually appear separately. We record whether JavaScript ran, whether scrolling, pointer or keyboard activity occurred, rough timing, the browser automation flag, and WebMCP availability, registration and use. We never collect keystrokes or pointer coordinates. These signals can be misleading.</p>
+<p>A random ID in session storage links pages and actions in this tab until 30 minutes of inactivity. The server records a broad network category or a recognized provider (based on Cloudflare’s network organization), a browser family, navigation category, allowlisted campaign and link labels, a publication number, event times, the name of the requested public resource, the country of the network when available, a source label and a broad referrer or a known site name. Without JavaScript, requests usually appear separately. We record whether JavaScript ran, whether scrolling, pointer or keyboard activity occurred, whether the page stayed visible for five seconds, touch and form activity, rough timing, the browser automation flag, and WebMCP availability, registration and use. We never collect keystrokes or pointer coordinates. These signals can be misleading. The private dashboard derives confidence and activity labels from saved events, including older visits. A missing signal stays unavailable. No network or browser label alone confirms an agent.</p>
 <p>For supported services we check network ranges and signed requests against official directories. To prevent counting the same signature twice, we hold a digest until expiry and remove expired entries daily. No signature headers are retained.</p>
 <h2>What happens during a test?</h2>
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
@@ -87,8 +87,8 @@ export function admin() {
 <p id="error" role="alert"></p>
 <div id="data" hidden>
 <div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
-<div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option></select></label>
-<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="benchmark">Бенчмарк</option><option value="community">Сообщество</option><option value="catalogue">Каталог</option><option value="release">Релиз GitHub</option>${guideTags.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
+<div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option><option value="30">30 дней</option></select></label>
+<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="benchmark">Бенчмарк</option><option value="community">Browser Use</option><option value="catalogue">LeanMCP</option><option value="release">Релиз GitHub</option>${[...publicationTags,...guideTags].map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
 <label><input type="checkbox" id="owner"> Свои тесты</label>
 <label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
 <section class="panel target" id="target"></section>
@@ -97,15 +97,28 @@ export function admin() {
 <div class="line"><h2>Кто приходил и откуда</h2><button id="all-visits" type="button">Все категории</button></div>
 <div class="line"><p id="coverage"></p><div class="tools" id="paging" hidden><button type="button" id="newer">Новее</button><button type="button" id="older">Раньше</button></div></div>
 <div id="classes" class="classes"></div>
-<p>Категория описывает визит. Подтверждение относится к отдельному запросу. Страна указывает на сеть, метка ссылки и реферер могут быть неточными. Без JavaScript запросы обычно видны по отдельности.</p>
+<p id="reassessed"></p>
+<p>Уверенность относится к типу клиента. Сеть и метка ссылки сами по себе не подтверждают личность. Один клиент может оставить несколько визитов.</p>
+<details><summary>Сети и браузеры</summary><div id="networks" class="scroll"></div></details>
 <details><summary>Источники и результаты</summary><div id="origins" class="scroll"></div></details>
-<details><summary>Что подтвердил сервер за весь период</summary><p>Все записанные события до фильтрации визитов по типу и метке. Столбец «Всего» включает запуски, ответы, приглашения и проверки кодов.</p><div id="signals" class="scroll"></div></details>
+<details><summary>Исходные сигналы сервера за весь период</summary><p>Все записанные события до фильтрации визитов по типу и метке. Столбец «Всего» включает запуски, ответы, приглашения и проверки кодов.</p><div id="signals" class="scroll"></div></details>
+<details id="link-builder"><summary>Ссылка для публикации</summary>
+<p>Выберите канал и свободный номер от 1 до 999. Используйте один номер для одной публикации. Метка общая для всех её читателей.</p>
+<div class="tools"><label>Канал<select id="link-via">${(['community','webmcp','catalogue','github','release','hn','reddit','linkedin','telegram','discord','research'] as const).map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}</select></label>
+<label>Страница<select id="link-page"><option value="/benchmark">Бенчмарк</option><option value="/">Кот</option><option value="/playground">Тренажёр</option><option value="/developers">API</option><option value="/guides">Статьи</option></select></label>
+<label>Номер<input id="link-post" type="number" min="1" max="999" required value="1"></label></div>
+<div class="tools share-row"><input aria-label="Ссылка на публикацию" id="link-url" readonly><button type="button" id="link-copy">Скопировать</button></div><p id="link-status" role="status"></p></details>
 <details><summary>Как проверяем источники</summary>
-<p>Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.</p>
+<p>Для старых визитов используем только сохранённые события. Сеть определяем по категории оператора, браузер — по заявленному семейству. Внешний переход без адреса распознаём по Sec-Fetch-Site. Метка публикации, UTM и реферер показываются отдельно.</p><p>Для Claude сверяем название клиента и адрес сети по SAIL. Для ChatGPT проверяем подпись, срок, метод и путь. Заголовок краулера или загрузчика без совпадения сети остаётся заявлением. Прокрутка и ввод с паузой лишь указывают на возможное участие человека.</p>
 <div id="directory-list" class="scroll"></div></details>
 </section>
+<section class="panel candidates">
+<div class="line"><h2>Возможные AI-агенты</h2><label>Показать<select id="candidate-type">
+<option value="">Все сигналы</option><option value="confirmed">Подтверждённые</option><option value="possible">Возможные</option><option value="automation">Автоматизация с действием</option></select></label></div>
+<p id="candidate-count"></p><p>Возможного агента отмечаем по заявленному имени или вызову WebMCP. Отдельно показываем автоматизацию, которая выполнила действие. Сеть и скорость клика сами по себе не влияют на отбор.</p>
+<div id="candidates" class="visits-list"></div></section>
 <section class="panel"><div class="line"><h2>Маршруты</h2><label>Событие<select id="route-event"><option value="">Любое</option><option value="file">Файл</option><option value="high_five">Дали пять</option><option value="practice_pass">Решили задание</option><option value="verified">Проверили код</option><option value="bench_score">Получили баллы</option><option value="tool">Вызвали WebMCP</option></select></label></div>
-<p id="route-total"></p><div id="routes"></div></section>
+<p id="route-total"></p><div id="routes" class="visits-list"></div></section>
 <section class="panel"><h2>WebMCP</h2><div class="metrics" id="web-metrics"></div><p>Первые четыре числа показывают страницы по сигналам браузера. Последнее показывает успешные действия через заявленный канал. Учтены визиты выбранной категории из списка выше. Оба сигнала можно имитировать.</p></section>
 <section class="panel"><h2>Бенчмарк · 10 навыков</h2><p>Все источники за выбранный период по времени начала. Пустой ответ и недоступный WebMCP дают ноль за задание.</p>
 <div class="metrics" id="bench-metrics"></div><details><summary>Результаты по навыкам</summary><div id="bench-skills" class="scroll"></div></details><details><summary>Источники запусков</summary><div id="bench-via" class="scroll"></div></details></section>
@@ -123,5 +136,5 @@ export function admin() {
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=4"><script defer src="/assets/admin.js?v=5"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=5"><script defer src="/assets/admin.js?v=6"></script>','ru')
 }

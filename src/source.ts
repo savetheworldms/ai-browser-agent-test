@@ -13,6 +13,10 @@ export const directories={
   "user": "https://openai.com/chatgpt-user.json",
   "ads": "https://openai.com/adsbot.json",
   "google": "https://developers.google.com/static/crawling/ipranges/common-crawlers.json",
+  "perplexity": "https://www.perplexity.ai/perplexitybot.json",
+  "perplexityuser": "https://www.perplexity.ai/perplexity-user.json",
+  "commoncrawl": "https://index.commoncrawl.org/ccbot.json",
+  "apple": "https://search.developer.apple.com/applebot.json",
   "bing": "https://www.bing.com/toolbox/bingbot.json"
 } as const
 export type Source=keyof typeof directories
@@ -78,19 +82,34 @@ export async function refreshDirectory(db:D1Database,source:Source='anthropic') 
   }
 }
 export async function refreshScheduled(db:D1Database,time:number) {
-  const rotate:Source[]=['google','gpt','search','user','bing','ads']
+  const rotate:Source[]=['google','gpt','search','user','bing','ads','perplexity','perplexityuser','commoncrawl','apple']
   await Promise.all([refreshDirectory(db),refreshDirectory(db,'openai'),
     refreshDirectory(db,rotate[Math.floor(time/1800000)%rotate.length])])
 }
 
 export type Signal = {kind:Kind;provider:'anthropic'|'openai'|'other'|'unknown';service:string;evidence:string}
 const clients=[
+  ['PerplexityBot','perplexity','crawler','other'],['Perplexity-User','perplexityuser','fetcher','other'],
+  ['CCBot','commoncrawl','crawler','other'],['Applebot','apple','crawler','other'],
   ['Claude-Agent','anthropic','agent_hint','anthropic'],['ClaudeBot','claudebot','crawler','anthropic'],
   ['Claude-SearchBot','claudesearch','crawler','anthropic'],['Claude-User','claudeuser','fetcher','anthropic'],
   ['ChatGPT-Agent','openai','agent_hint','openai'],['GPTBot','gpt','crawler','openai'],
   ['OAI-SearchBot','search','crawler','openai'],['ChatGPT-User','user','fetcher','openai'],
   ['OAI-AdsBot','ads','crawler','openai'],['Googlebot','google','crawler','other'],['bingbot','bing','crawler','other']
 ] as const
+const declared={
+  crawler:['Bytespider','meta-externalagent','Meta-ExternalAds','YandexBot','DuckDuckBot','Baiduspider',
+    'Amazonbot','PetalBot','DotBot','AhrefsBot','SemrushBot','MJ12bot','GoogleOther','Google-InspectionTool',
+    'Googlebot-Image','Googlebot-Video','AdsBot-Google','GoogleStoreBot','OAI-SearchBot-Image','cohere-ai',
+    'YouBot','DuckAssistBot','Diffbot','ImagesiftBot','MistralAI-Index','PanguBot'],
+  fetcher:['meta-externalfetcher','MistralAI-User','Google-Read-Aloud','GoogleProducer','Feedly','FeedFetcher-Google'],
+  preview:['facebookexternalhit','Facebot','Twitterbot','Slackbot','Slackbot-LinkExpanding','Slack-ImgProxy',
+    'LinkedInBot','Discordbot','TelegramBot','WhatsApp','SkypeUriPreview','Pinterestbot','GitHub-Camo','Iframely','Embedly'],
+  automation:['curl','wget','python-requests','python-httpx','aiohttp','HeadlessChrome','Playwright','Puppeteer',
+    'Go-http-client','Scrapy','axios','node-fetch','undici','okhttp','libwww-perl','Java','HTTPie','Selenium','PostmanRuntime']
+} as const
+const declarations=Object.entries(declared).flatMap(([group,items])=>items.map(service=>({group,service})))
+const byName=new Map(declarations.map(d=>[d.service.toLowerCase(),d]))
 const patterns=clients.map(([name])=>new RegExp('(?:^|[\\s;(])'+name+'(?=[/\\s;)]|$)','i'))
 function matches(ip:string,directory:Directory,now:number) {
   if(directory.expires<=now) return false
@@ -105,15 +124,22 @@ function matches(ip:string,directory:Directory,now:number) {
 }
 export function classify(headers:Headers,trustedIP?:string,directory?:Directory,now=Date.now()):Signal {
   const ua=headers.get('User-Agent')??''
+  const declaredMatches=ua.split(/[\s;(/),]+/).map(x=>byName.get(x.toLowerCase())).filter(x=>x!==undefined)
+  const robots=declaredMatches.filter(d=>d.group!=='automation')
   const found=clients.filter(([name],i)=>patterns[i].test(ua)||
     (name==='ChatGPT-Agent'&&headers.get('Signature-Agent')==='"https://chatgpt.com"'))
   const unknown:Signal={kind:'unknown',provider:'unknown',service:'',evidence:'none'}
-  if(found.length>1) return {...unknown,evidence:'conflict'}
+  if(found.length+new Set(robots.map(d=>d.service)).size>1) return {...unknown,evidence:'conflict'}
   if(!found.length) {
     if(/\bprefetch\b/i.test(headers.get('Sec-Purpose')??headers.get('Purpose')??''))
       return {...unknown,kind:'automation_likely',evidence:'prefetch'}
-    if(/\b(?:curl|wget|python-requests|python-httpx|HeadlessChrome|Playwright|Puppeteer|Go-http-client|Scrapy|axios)\b/i.test(ua))
-      return {...unknown,kind:'automation_likely',evidence:'automation_ua'}
+    const declaredClient=robots[0]??declaredMatches[0]
+    if(declaredClient) {
+      const {group,service}=declaredClient
+      if(group==='automation') return {...unknown,kind:'automation_likely',service,evidence:'automation_ua'}
+      return {...unknown,kind:group==='crawler'?'crawler':'fetcher',service,provider:'other',
+        evidence:group==='preview'?'preview_ua':'header_only'}
+    }
     if(/\b(?:[a-z0-9_-]+bot|spider|crawler)\b/i.test(ua)) return {...unknown,kind:'crawler',evidence:'header_only'}
     return unknown
   }

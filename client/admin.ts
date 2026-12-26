@@ -1,5 +1,5 @@
 import {skills,countPassed} from '../src/bench-model'
-import {journeys} from '../src/journeys'
+import {journeys,profiles,type Profile} from '../src/journeys'
 import { flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -10,7 +10,7 @@ const stamp=(time:number)=>new Date(time).toISOString().slice(0,19).replace('T',
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:1})
 const rate=(n:number,d:number)=>d?fmt(100*n/d)+'%':'—'
 const sources=Object.fromEntries(vias.map(t=>[t,sourceLabel(t)])) as Record<Via,string>
-const labels:Record<Kind,string>={human_likely:'Вероятно человек',automation_likely:'Автоматизация',unknown:'Неизвестно',agent_hint:'Возможный агент',agent_verified:'Агент подтверждён',crawler:'Краулер',fetcher:'Загрузчик'}
+const labels:Record<Kind,string>={human_likely:'Вероятно человек',automation_likely:'Автоматизация',unknown:'Не распознан по запросу',agent_hint:'Возможный агент',agent_verified:'Агент подтверждён',crawler:'Краулер',fetcher:'Загрузчик'}
 const buttons={ui:'Кнопка',webmcp:'WebMCP'}
 function node(tag:string,label:string|number) {
   const x=document.createElement(tag)
@@ -54,8 +54,8 @@ function render(data:Report) {
   const sum=(c:string)=>breakdown.reduce((n,r)=>n+(r.channel===c?r.n:0),0)
   text('breakdown',`Кнопка · ${sum('ui')}    WebMCP · ${sum('webmcp')}    Последние 50 действий. Фильтры клиента и способа применяются только здесь.`)
 
-  table('feed',['Время UTC','Вход / переход','Клиент','Основание','Способ','Секунд','Код','Проверка'],feed.map(r=>[
-    stamp(r.completed_at),sources[r.via]+' / '+r.referrer_group,
+  table('feed',['Время UTC','Метка действия / реферер','Клиент на запросе','Основание','Способ','Секунд','Код','Проверка'],feed.map(r=>[
+    stamp(r.completed_at),sources[r.via]+(r.referrer_group==='none'?'':' / '+r.referrer_group),
     (r.provider==='anthropic'?'Claude · ':r.provider==='openai'?'ChatGPT · ':'')+labels[r.action_class],
     evidence[r.evidence]??'—',buttons[r.channel],fmt((r.completed_at-r.started_at)/1000),'…'+r.suffix,
     r.first_verified_at?stamp(r.first_verified_at)+' UTC':'Нет'
@@ -103,12 +103,15 @@ function logout() {
   token=''
   eventPage=0
   cached=undefined
+  text('link-status','')
+  el<HTMLDetailsElement>('link-builder').open=false
   selected=''
   el<HTMLSelectElement>('route-event').value=''
+  el<HTMLSelectElement>('candidate-type').value=''
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
+  for(const id of ['networks','reassessed','candidates','candidate-count','bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {
@@ -153,14 +156,17 @@ document.addEventListener('visibilitychange',poll)
 addEventListener('pagehide',logout)
 setInterval(poll,15000)
 const evidence:Record<string,string>={
-  claude_ua_sail:'Имя и сеть SAIL',none:'Мало данных',header_only:'Только заголовок',verified_ip:'Имя и официальная сеть',
+  claude_ua_sail:'Имя и сеть SAIL',none:'Нет идентификатора сервиса',header_only:'Только заголовок',verified_ip:'Имя и официальная сеть',
   ip_mismatch:'Сеть не совпала',no_directory:'Нет свежего списка',check_unavailable:'Сбой проверки',conflict:'Противоречие',
   signed_host:'Подписан только домен',verified_signature:'Подпись проверена',signature_seen:'Повтор подписи',
   unverified_signature:'Подпись не подтверждена',automation_ua:'Клиент автоматизации',webdriver:'WebDriver',
-  prefetch:'Предзагрузка',tool:'Заявлен WebMCP',input:'Прокрутка и ввод с паузой'
+  metadata:'Запрос карты, правил или описания сайта',file_only:'Запрошены данные',http_only:'Нет сигнала JavaScript',
+  task_activity:'Есть действие в тесте',brief_input:'Ввод или прокрутка',visible:'Вкладка видна от 5 с',js_only:'JavaScript без сигнала ввода',
+  preview_ua:'Предпросмотр по заголовку',prefetch:'Предзагрузка',tool:'Заявлен WebMCP',input:'Прокрутка и ввод с паузой'
 }
 const names:Record<string,string>={anthropic:'Claude-Agent',claudebot:'ClaudeBot',claudesearch:'Claude-SearchBot',
   claudeuser:'Claude-User',openai:'ChatGPT · ключи',gpt:'GPTBot',search:'OAI-SearchBot',user:'ChatGPT-User',
+  apple:'Applebot',commoncrawl:'CCBot',perplexity:'PerplexityBot',perplexityuser:'Perplexity-User',
   ads:'OAI-AdsBot',google:'Googlebot',bing:'Bingbot'}
 const actionNames:Record<string,string>={bench_start:'Начали бенчмарк',bench_tool:'Запрос маяка',bench_score:'Получили баллы',page:'Страница',file:'Запрос файла',start:'Запуск',high_five:'Дали пять',
   practice_start:'Начали задание',practice_pass:'Решили задание',practice_miss:'Ошибка в задании',
@@ -169,11 +175,19 @@ const pathNames:Record<string,string>={'/benchmark':'Бенчмарк','/benchma
   '/playground/form':'Посылка','/playground/table':'Таблица'}
 for(const id of guideIds) pathNames['/guides/'+guideFiles[id].slug]=guideFiles[id].label
 const linkNames={...sources,home:'Главная',catalog:'Каталог'}
-const refer=(e:VisitEvent)=>e.ref==='none'?'нет реферера':e.ref==='other'?'другой сайт':e.ref
+const navigation:Record<string,string>={'cross-site':'Внешний переход','same-origin':'Внутри сайта','same-site':'Связанный сайт',none:'Без страницы-источника'}
+const confidence={high:'Высокая',medium:'Средняя',low:'Низкая'}
+const sourceParts=(e:VisitEvent)=>{
+  const via=e.entryVia??e.via, ref=e.entryRef??e.ref
+  const tag=via==='unmarked'?'':linkNames[via], nav=navigation[e.entryNav??'']??''
+  const utm=e.entryCampaign||''
+  const host=ref==='none'?'':ref==='other'?'Другой сайт':ref
+  return {tag,utm,nav,host,headline:[tag,utm,host||nav].filter(Boolean).join(' · ')||'Источник не передан'}
+}
 const stage=(r:VisitEvent)=>r.action==='page'||r.action==='file'?pathNames[r.resource]??r.resource.split('/').pop()!:actionNames[r.action]
 const trace=(r:VisitEvent)=>{
   const list=[]
-  for(const [key,name] of Object.entries({js:'JS',pointer:'касание / мышь',keyboard:'клавиатура',scroll:'прокрутка',
+  for(const [key,name] of Object.entries({js:'JS',visible:'Вкладка видна ≥5 с',edit:'Ввод в форму',touch:'Сенсорный экран',spaced:'Пауза ≥2,5 с',pointer:'касание / мышь',keyboard:'клавиатура',scroll:'прокрутка',
     webdriver:'WebDriver',registered:'WebMCP готов',failed:'ошибка WebMCP',invoked:'вызов WebMCP'})) {
     if(r.flags&flags[key as keyof typeof flags]) list.push(name)
   }
@@ -181,13 +195,13 @@ const trace=(r:VisitEvent)=>{
   if(r.channel) list.push(r.channel==='webmcp'?'WebMCP':'Кнопка')
   return list.join(' · ')||'—'
 }
-let cached:Report|undefined,selected:Kind|''=''
+let cached:Report|undefined,selected:Profile|''=''
 el('all-visits').onclick=()=>{selected='';if(cached) renderVisits(cached)}
-el('route-event').onchange=()=>{if(cached) renderVisits(cached)}
+el('candidate-type').onchange=el('route-event').onchange=()=>{if(cached) renderVisits(cached)}
 function renderVisits(data:Report) {
   cached=data
   const filter=value('via')
-  const visits=journeys(data.events).filter(v=>!filter||v.first.via===filter)
+  const visits=journeys(data.events,data.assessments).filter(v=>!filter||(v.first.entryVia??v.first.via)===filter)
   table('signals',['Клиент','Сервис','Основание','Всего','Страницы','Файлы','Дали пять'],
     data.evidenceCounts.map(r=>[labels[r.kind],r.service||'—',evidence[r.evidence]||'—',r.n,r.pages,r.files,r.fives]))
   el('paging').hidden=data.eventCount<=500&&data.eventPage===0
@@ -198,54 +212,118 @@ function renderVisits(data:Report) {
     const row=data.directories.find(item=>item.provider===k)
     return [name,k==='openai'?'Ed25519':'IP',data.local?'Локальный режим':row?stamp(row.expires):'Проверка недоступна']
   }))
-  const order:Kind[]=['agent_verified','agent_hint','crawler','fetcher','automation_likely','human_likely','unknown']
-  el('classes').replaceChildren(...order.map(k=>{
+  const old=visits.filter(v=>v.rows.some(e=>e.network===null)).length
+  text('reassessed',old?'По прежним данным пересчитано визитов — '+old+'. Для них новые сведения о сети и браузере отсутствуют.':'Оценки пересчитываются по событиям при каждом обновлении.')
+  const order=Object.keys(profiles) as Profile[]
+  const shown=order.filter(k=>k===selected||k.startsWith('agent_')||visits.some(v=>v.profile===k))
+  el('classes').replaceChildren(...shown.map(k=>{
     const button=node('button','')
-    button.append(node('b',visits.filter(v=>v.kind===k).length),node('span',labels[k]))
+    button.append(node('b',visits.filter(v=>v.profile===k).length),node('span',profiles[k]))
     button.dataset.kind=k
     button.setAttribute('aria-pressed',String(selected===k))
     button.onclick=()=>{selected=selected===k?'':k;renderVisits(data)}
     return button
   }))
-  const chosen=visits.filter(v=>!selected||v.kind===selected)
+  const chosen=visits.filter(v=>!selected||v.profile===selected)
+  const candidates=visits.filter(v=>v.candidate)
+  const count=(which:string)=>candidates.filter(v=>v.candidate===which).length
+  text('candidate-count','Подтверждённые — '+count('confirmed')+' · Возможные — '+count('possible')+
+    ' · Автоматизация с действием — '+count('automation')+'. По выбранному входу на этой странице, независимо от категории.')
+  showRoutes('candidates',candidates.filter(v=>!value('candidate-type')||v.candidate===value('candidate-type')))
   const events=chosen.flatMap(v=>v.rows)
   const total=(flag:number)=>events.filter(e=>e.flags&flag).length
   metrics('web-metrics',{'Поддержка':total(flags.supported),'Регистрация':total(flags.registered),
     'Ошибка регистрации':total(flags.failed),'Был вызов':total(flags.invoked),
     'Дали пять':events.filter(e=>e.action==='high_five'&&e.channel==='webmcp').length})
-  const origins=new Map<string,number[]>()
+  const origins=new Map<string,{labels:string[];totals:number[]}>()
+  const networks=new Map<string,{labels:string[];n:number}>()
   for(const {first,rows} of chosen) {
-    const key=linkNames[first.via]+' · '+refer(first)
-    const totals=origins.get(key)??[0,0,0,0,0]
-    totals[0]++
-    ;['file','practice_pass','high_five','verified'].forEach((a,i)=>{totals[i+1]+=rows.filter(r=>r.action===a).length})
-    origins.set(key,totals)
+    const {tag,utm,nav,host}=sourceParts(first)
+    const labels=[tag,utm,host,nav].map(x=>x||'—'),key=JSON.stringify(labels)
+    const row=origins.get(key)??{labels,totals:[0,0,0,0,0,0]}
+    row.totals[0]++
+    ;['file','practice_pass','high_five','verified','bench_score'].forEach((a,i)=>{row.totals[i+1]+=rows.filter(r=>r.action===a).length})
+    origins.set(key,row)
+    const info=[first.network??'До обновления',first.client||'—',first.country||'—']
+    const nk=JSON.stringify(info),group=networks.get(nk)??{labels:info,n:0}
+    group.n++
+    networks.set(nk,group)
   }
-  table('origins',['Метка · реферер','Визиты','Файлы','Задания решены','Дали пять','Проверки кода'],
-    Array.from(origins,([k,v])=>[k,...v]).sort((a,b)=>Number(b[1])-Number(a[1])))
+  table('origins',['Метка ссылки','Кампания','Реферер','Переход','Визиты','Файлы','Задания решены','Дали пять','Проверки кода','Баллы получены'],
+    [...origins.values()].sort((a,b)=>b.totals[0]-a.totals[0]).map(r=>[...r.labels,...r.totals]))
+  table('networks',['Сеть на входе','Семейство браузера','Страна сети','Визиты'],
+    [...networks.values()].sort((a,b)=>b.n-a.n).map(r=>[r.labels[0]||'Нет данных',...r.labels.slice(1),r.n]))
   const event=value('route-event')
   const matches=chosen.filter(v=>!event||v.rows.some(e=>event==='tool'?e.flags&flags.invoked:e.action===event))
-  text('route-total',`${selected?labels[selected]:'Все категории'} · визиты — ${matches.length}. Раскройте строку для просмотра событий и оснований оценки.`)
-  const opened=new Set(Array.from(el('routes').querySelectorAll('details[open]'),item=>item.id))
-  const list=matches.map(({first,rows,last,kind,reason})=>{
+  text('route-total',`${selected?profiles[selected]:'Все категории'} · визиты — ${matches.length}. Раскройте визит для просмотра событий и оснований оценки.`)
+  showRoutes('routes',matches)
+}
+const seconds=(ms:number)=>ms>0&&ms<50?'<0,1 с':fmt(ms/1000)+' с'
+const unique=(values:(string|null)[])=>Array.from(new Set(values.filter(Boolean))).join(', ')
+function showRoutes(id:string,visits:ReturnType<typeof journeys>) {
+  const root=el(id)
+  const opened=new Set(Array.from(root.querySelectorAll('details[open]'),item=>item.id))
+  const list=visits.map(v=>{
+    const {first,rows,profile,reason}=v
     const item=document.createElement('details')
-    item.id='route-'+first.at+'-'+first.visit
-    const services=Array.from(new Set(rows.map(r=>r.service).filter(Boolean))).join(', ')
-    const summary=node('summary',[stamp(first.at)+' UTC',labels[kind],services,evidence[reason],linkNames[first.via],refer(first),
-      first.country,fmt((last.at-first.at)/1000)+' с'].filter(Boolean).join('  ·  '))
-    summary.append(node('small',rows.slice(0,8).map(stage).join(' → ')+(rows.length>8?' … +'+(rows.length-8):'')))
+    item.id=id+'-'+first.at+'-'+first.visit
+    const services=unique(rows.map(r=>r.service).filter(service=>service!=='HeadlessChrome'))
+    const {headline,nav,host}=sourceParts(first)
+    const summary=node('summary','')
+    const badge=node('span',profiles[profile])
+    badge.className='visit-badge '+v.confidence
+    badge.title='Уверенность в типе клиента — '+confidence[v.confidence].toLowerCase()
+    const time=node('time',stamp(first.at)+' UTC')
+    summary.append(badge,time,node('b',[services,headline].filter(Boolean).join(' · ')))
+    const description=[evidence[reason],unique(rows.map(r=>r.network)),unique(rows.map(r=>r.client)),first.country,
+      v.elapsed>0?'Наблюдали '+seconds(v.elapsed):'',v.firstInput!==null?'Первая активность через '+seconds(v.firstInput):'']
+    summary.append(node('small',description.filter(Boolean).join(' · ')))
+    const steps=rows.slice(0,8).map(stage).join(' → ')+(rows.length>8?' … +'+(rows.length-8):'')
+    const trail=node('small',steps)
+    trail.className='steps'
+    summary.append(trail)
     const box=node('div','')
-    box.className='scroll'
     function fill(){
       if(box.childElementCount) return
-      table(box,['От начала','Событие','Ресурс','Метка','Клиент и основание','Сигналы'],rows.map(r=>[
-        '+'+fmt((r.at-first.at)/1000)+' с',actionNames[r.action],r.resource,linkNames[r.via],
-        [r.service,labels[r.kind],evidence[r.evidence]].filter(Boolean).join(' · '),trace(r)]))
+      const facts=['Уверенность в типе клиента — '+confidence[v.confidence].toLowerCase(),
+        v.pages+' стр.',v.dataReads+' запросов данных',v.completion!==null?'До результата '+seconds(v.completion):'',
+        v.bits&flags.webdriver?'WebDriver':'',v.bits&flags.invoked?'Вызван WebMCP':'',
+        rows.some(r=>r.kind==='agent_verified'&&r.action==='high_five')?'Источник пятюни подтверждён':'']
+      box.append(node('p',facts.filter(Boolean).join(' · ')))
+      const entry=['Вход через '+(first.landing??first.resource),host&&nav?nav:'',
+        first.entryAt<first.at?'Начало за границей выборки, время рассчитано по видимой части':'',
+        first.network===null?'Исторические данные, сведения о сети и браузере не собирались':'']
+      box.append(node('p',entry.filter(Boolean).join(' · ')))
+      const detail=node('div','')
+      detail.className='scroll'
+      table(detail,['От начала','Событие','Ресурс','Метка','Сигнал сервера','Браузер и действия'],rows.map(r=>[
+        '+'+seconds(r.at-first.at),actionNames[r.action]??r.action,r.resource,linkNames[r.via],
+        [r.service,r.kind==='unknown'?'':labels[r.kind],evidence[r.evidence]].filter(Boolean).join(' · '),trace(r)]))
+      box.append(detail)
     }
     item.ontoggle=()=>{if(item.open) fill()}
     item.append(summary,box)
     if(opened.has(item.id)) {item.open=true;fill()}
     return item
   })
-  el('routes').replaceChildren(...(list.length?list:[node('p','За выбранный период таких визитов нет.')]))
+  root.replaceChildren(...(list.length?list:[node('p',id==='candidates'?'Подходящих визитов в этой выборке пока нет.':'За выбранный период таких визитов нет.')]))
 }
+
+function publicationLink() {
+  const post=value('link-post')
+  const valid=/^[1-9]\d{0,2}$/.test(post)
+  const url=new URL(value('link-page'),location.origin)
+  url.searchParams.set('via',value('link-via'))
+  url.searchParams.set('post',post)
+  el<HTMLInputElement>('link-url').value=valid?url.href:''
+  el<HTMLButtonElement>('link-copy').disabled=!valid
+  text('link-status',valid?'':'Введите целое число от 1 до 999.')
+}
+for(const field of ['link-via','link-page','link-post']) el(field).oninput=publicationLink
+el('link-copy').onclick=async()=>{
+  const link=el<HTMLInputElement>('link-url')
+  if(!link.value) return
+  try {await navigator.clipboard.writeText(link.value);text('link-status','Ссылка скопирована.')}
+  catch {link.select();text('link-status','Скопируйте выделенную ссылку.')}
+}
+publicationLink()

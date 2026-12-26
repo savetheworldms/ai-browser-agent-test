@@ -52,7 +52,7 @@ function frame(origin:string,via:Entry,body:string,id?:GuideId) {
   <meta property="og:type" content="${id?'article':'website'}"><meta property="og:title" content="${escape(heading)}"><meta property="og:description" content="${escape(desc)}"><meta property="og:url" content="${origin}${path}">
   <link rel="alternate" type="application/rss+xml" href="/guides/feed.xml" title="${title}">
   ${id?'<link rel="alternate" type="text/markdown" href="'+path+'.md">':'<link rel="alternate" type="application/json" href="/guides/index.json">'}
-  <link rel="stylesheet" href="/guides.css"><script defer src="/assets/guides.js?v=6"></script>`)
+  <link rel="stylesheet" href="/guides.css"><script defer src="/assets/guides.js?v=7"></script>`)
 }
 function hub(via:Entry) {
   const tag=link(listTag(via))

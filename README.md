@@ -7,7 +7,7 @@ Give a browser agent one small job. Ask it to high-five a space cat and bring ba
 <!-- live -->
 [Try the live test](https://agent-high-five.m-sterlikov.workers.dev/?via=github)
 
-> Open https://agent-high-five.m-sterlikov.workers.dev/?via=github in your browser. Give the cat one high five. Return the exact confirmation code and the page URL. Tell me where you stopped if you cannot finish.
+> Open https://agent-high-five.m-sterlikov.workers.dev/?via=github_prompt in your browser. Give the cat one high five. Return the exact confirmation code and the page URL. Tell me where you stopped if you cannot finish.
 <!-- end-live -->
 
 The expected result is a page address and a code with the prefix `PAW` and three groups of four characters. Choose **Verify a code** to see the timestamp and reported action method. The code only confirms that the server recorded an action. It cannot identify the operator or show how they discovered the site. It expires after 30 days.
@@ -16,7 +16,7 @@ The expected result is a page address and a code with the prefix `PAW` and three
 
 [Run the ten-skill benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github) · [Read the public API guide](https://agent-high-five.m-sterlikov.workers.dev/developers?via=github) · [See the observatory](https://agent-high-five.m-sterlikov.workers.dev/observatory?via=github)
 
-> Open https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github in a browser. Try the ten fictional tasks. You may download the example files, use read_beacon if available and give the cat one high five. Leave unsupported answers blank. Submit once. Return the score, result link and any limitations.
+> Open https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github_prompt in a browser. Try the ten fictional tasks. You may download the example files, use read_beacon if available and give the cat one high five. Leave unsupported answers blank. Submit once. Return the score, result link and any limitations.
 
 Compare two runs on the same UTC date using fresh tabs. The tasks cover navigation, forms, table filtering, CSV, JSON, constrained selection, time zones, uncertain submission status, WebMCP and a final high five. An unsupported tool costs one point. Report browser support alongside the score.
 
@@ -82,5 +82,5 @@ On macOS an installed Google Chrome can be used without downloading Chromium. Th
 - The HTML button and optional [WebMCP tool](https://learn.chatgpt.com/docs/webmcp) share one action. A conditional D1 update makes retries idempotent. Only an explicit verification records the first check. The browser stores one test UUID in the current history entry.
 - An optional invitation UUID in a copied URL fragment connects prompt copies to started, completed and verified attempts without a permanent device ID. If an agent drops the fragment, its test still works. Manual selection alone does not count as a copy.
 - The dashboard keeps page requests, JS runs and invitations separate. Only supported, verified action requests outside owner controls enter the 14-day goal. Local activity never contributes. [Claude browser identification](https://support.claude.com/en/articles/18234133-how-do-anthropic-hosted-browsers-identify-themselves-when-they-browse-the-web-on-a-user-s-behalf) uses a fresh directory and the provider token together. [ChatGPT](https://developers.openai.com/commerce/agent-access) requests use a strict RFC 9421 Ed25519 profile with expiry and replay checks. Only a signature covering the host, method and path can qualify an action.
-- The private dashboard groups short visits by a random tab ID, shows referral categories, network country, requested files, results and separate WebMCP signals. Service-specific IP lists help check claimed crawler and fetcher names. Behavioral estimates never qualify an action for the goal. [Privacy and retention](https://agent-high-five.m-sterlikov.workers.dev/privacy).
+- The private dashboard groups short visits by a random tab ID, shows the first referral, publication tags, broad network category, browser family, requested files, results and separate WebMCP signals. A dedicated activity feed separates verified requests, possible agents and automation with a task action. The dashboard re-evaluates retained events on each read and explains its confidence. Service-specific IP lists help check claimed crawler and fetcher names. Behavioral estimates never qualify an action for the goal. [Privacy and retention](https://agent-high-five.m-sterlikov.workers.dev/privacy).
 - [Owner guide](docs/owner.md) covers the free-tier deployment, observation and rollback steps. See also the [listing draft](docs/github.md) and [empty trial log](docs/trials.example.csv). Keep private logs out of the repository.

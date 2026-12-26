@@ -1,6 +1,6 @@
 # Reproducing a browser benchmark run
 
-[Try the public benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github). The page is intentionally small enough for a single session. It uses fictional shipments and flights. The data changes at midnight UTC.
+[Try the public benchmark](https://agent-high-five.m-sterlikov.workers.dev/benchmark?via=github_bench). The page is intentionally small enough for a single session. It uses fictional shipments and flights. The data changes at midnight UTC.
 
 ## Protocol
 

@@ -1,3 +1,5 @@
+import {assess} from './journeys'
+import type {VisitEvent} from './model'
 import { guideTags,HOUR, DAY, TTL, type Report, type Observation } from './model'
 
 function utc(input:unknown) {
@@ -74,8 +76,19 @@ export async function summarize(db:D1Database, filters:{
   ]
   const eventPage=filters.eventPage??0
   const window='at>=? AND at<=?'+(owner?'':" AND via!='owner'")
-  queries.push(db.prepare(`SELECT visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel,
-    flags,first_input,span FROM visit_events WHERE ${window} ORDER BY at DESC,rowid DESC LIMIT 500 OFFSET ?`).bind(from,at,eventPage*500),
+  // The first touch survives a page or date boundary. Only linked rows need a lookup.
+  // Never mix owner and public activity, even for an identical tab token.
+  queries.push(db.prepare(`WITH recent AS (
+    SELECT rowid AS rid,* FROM visit_events WHERE ${window} ORDER BY at DESC,rowid DESC LIMIT 500 OFFSET ?
+  ) SELECT e.visit,e.at,e.via,e.ref,e.country,e.resource,e.action,e.kind,e.provider,e.service,e.evidence,e.channel,
+    e.flags,e.first_input,e.span,e.network,e.client,e.navigation,e.campaign,
+    coalesce(f.via,e.via) entryVia,coalesce(f.ref,e.ref) entryRef,coalesce(f.at,e.at) entryAt,
+    CASE WHEN f.id IS NULL THEN e.navigation ELSE f.navigation END entryNav,
+    CASE WHEN f.id IS NULL THEN e.campaign ELSE f.campaign END entryCampaign,
+    coalesce(f.resource,e.resource) landing
+    FROM recent e LEFT JOIN visit_events f ON f.id=CASE WHEN e.visit!=e.id THEN
+    (SELECT i.id FROM visit_events i WHERE i.visit=e.visit AND (i.via='owner')=(e.via='owner')
+      AND i.at<=e.at AND i.at>=? ORDER BY i.at,i.rowid LIMIT 1) END ORDER BY e.at DESC,e.rid DESC`).bind(from,at,eventPage*500,at-TTL),
     db.prepare(`SELECT kind,service,evidence,count(*) n,sum(action='page') pages,sum(action='file') files,
       sum(action='high_five') fives FROM visit_events WHERE ${window}
       GROUP BY kind,service,evidence ORDER BY n DESC`).bind(from,at))
@@ -96,7 +109,14 @@ export async function summarize(db:D1Database, filters:{
     if(!numbers.has(key)) numbers.set(key,numbers.size+1)
     return {...row,visit:numbers.get(key)}
   })
-  return {local,at,from,hour,observation:obs,invalid,
+  // Re-evaluate historical evidence without changing stored events or credited results.
+  const grouped=new Map<number,VisitEvent[]>()
+  for(const row of rows as VisitEvent[]) {
+    if(!grouped.has(row.visit)) grouped.set(row.visit,[])
+    grouped.get(row.visit)!.push(row)
+  }
+  const assessments=Object.fromEntries(Array.from(grouped,([visit,items])=>[visit,assess(items)]))
+  return {local,at,from,hour,assessments,observation:obs,invalid,
     excluded:obs?.windows.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,at)-a),0)??0,
     directory:local?null:directory.results.find(d=>d.provider==='anthropic')?.expires??null,
     directories:local?[]:directory.results,events:rows,eventPage,eventCount:count.results.reduce((n,r)=>n+Number(r.n),0),evidenceCounts:count.results,
