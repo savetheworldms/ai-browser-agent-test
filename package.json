@@ -1,0 +1,33 @@
+{
+  "name": "ai-browser-agent-test",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --test-scheduled",
+    "cleanup": "node scripts/cleanup.mjs",
+    "typecheck": "tsc --noEmit && tsc -p client --noEmit",
+    "test": "vitest run tests/unit.test.ts",
+    "test:e2e": "playwright test",
+    "build": "npm run typecheck && wrangler deploy --dry-run --outdir dist",
+    "setup:local": "node scripts/setup.mjs && npm run db:local",
+    "prepare:public": "node scripts/prepare.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "^5",
+    "@fontsource-variable/nunito": "^5",
+    "ipaddr.js": "^2.2.0",
+    "smol-toml": "1.9.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.2",
+    "node": "24.24.0",
+    "typescript": "~5.9.3",
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agent-high-five",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "build": { "command": "node scripts/assets.mjs", "watch_dir": ["client", "src"] },
+  "rules": [{ "type": "Text", "globs": ["**/*.svg"], "fallthrough": true }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/admin", "/api/*", "/privacy", "/robots.txt", "/sitemap.xml"] },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "agent-high-five", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "vars": {
+    "PUBLIC_ORIGIN": "",
+    "MODE": "local",
+    "OBSERVATION_START_UTC": "",
+    "EXCLUDE_WINDOWS_UTC": "[]"
+  },
+  "ratelimits": [
+    { "name": "STARTS", "namespace_id": "28501", "simple": { "limit": 60, "period": 60 } },
+    { "name": "ACTIONS", "namespace_id": "28502", "simple": { "limit": 60, "period": 60 } },
+    { "name": "CHECKS", "namespace_id": "28503", "simple": { "limit": 30, "period": 60 } },
+    { "name": "AUTH_FAIL", "namespace_id": "28504", "simple": { "limit": 10, "period": 60 } },
+    { "name": "INVITES", "namespace_id": "28505", "simple": { "limit": 60, "period": 60 } }
+  ],
+  "triggers": { "crons": ["7,37 * * * *", "19 3 * * *"] }
+}

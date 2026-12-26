@@ -1,0 +1,15 @@
+node_modules/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+dist/
+private/
+AGENT_HIGH_FIVE_SPEC.md
+test-results/
+playwright-report/
+.DS_Store
+*.log
+public/assets/
+.wrangler-test/
+wrangler.public.jsonc
