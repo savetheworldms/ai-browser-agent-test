@@ -1,3 +1,4 @@
+import {visitHeaders} from './visit'
 import {normalizeCode,tasks,taskNames,type Task} from '../src/model'
 
 type Verdict={valid:false}|{valid:true;task:Task;edition:string;completed_at:string}
@@ -7,7 +8,7 @@ function parse(text:string) {
   return [...new Set(codes)]
 }
 async function check(code:string):Promise<Verdict> {
-  const response=await fetch('/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch('/api/verify',{method:'POST',headers:{...visitHeaders(),'Content-Type':'application/json'},
     body:JSON.stringify({code}),signal:AbortSignal.timeout(10000)})
   if(!response.ok) throw Error(String(response.status))
   return response.json()

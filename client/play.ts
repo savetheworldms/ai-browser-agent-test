@@ -1,3 +1,4 @@
+import {visitHeaders} from './visit'
 import {compare} from './compare'
 import {isGuideTag,tasks,taskNames,type Task,type PracticeReceipt} from '../src/model'
 
@@ -41,7 +42,7 @@ function progress() {
 }
 type Result={mistakes:number;receipt:PracticeReceipt|null}
 async function post(path:string,body:object):Promise<Result> {
-  const res=await fetch('/api/playground/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+  const res=await fetch('/api/playground/'+path,{method:'POST',headers:{...visitHeaders(),'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})
   if(!res.ok) throw Error(String(res.status))
   return res.json()

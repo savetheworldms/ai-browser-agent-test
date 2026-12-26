@@ -3,14 +3,30 @@ import { parse } from 'smol-toml'
 import type {Kind} from './model'
 import { DAY } from './model'
 
+import {publicKeys,verifyChatGPT} from './signature'
+
+export const directories={
+  "openai": "https://chatgpt.com/.well-known/http-message-signatures-directory",
+  "anthropic": "https://claude.com/.well-known/sail",
+  "gpt": "https://openai.com/gptbot.json",
+  "search": "https://openai.com/searchbot.json",
+  "user": "https://openai.com/chatgpt-user.json",
+  "ads": "https://openai.com/adsbot.json",
+  "google": "https://developers.google.com/static/crawling/ipranges/common-crawlers.json",
+  "bing": "https://www.bing.com/toolbox/bingbot.json"
+} as const
+export type Source=keyof typeof directories
 type Directory = {prefixes:string[]; expires:number}
-export function parseSail(body:string, now:number):Directory {
-  const doc = parse(body) as unknown as {
+type Sail = {
     services: {name:string; prefix_sets:string[]}[]
     prefix_sets: {name:string; ipv4_prefixes?:string[]; ipv6_prefixes?:string[]}[]
     expires_after?: number
   }
-  const service = doc.services.find(s => s.name === 'Claude-Agent')
+export function parseSail(body:string,now:number,serviceName='Claude-Agent'):Directory {
+  return serviceDirectory(parse(body) as unknown as Sail,now,serviceName)
+}
+function serviceDirectory(doc:Sail,now:number,serviceName:string):Directory {
+  const service = doc.services.find(s => s.name === serviceName)
   if (!Array.isArray(service?.prefix_sets)) throw Error('Missing service')
   const prefixes = service.prefix_sets.flatMap(name => {
     const set = doc.prefix_sets.find(x=>x.name===name)
@@ -18,57 +34,111 @@ export function parseSail(body:string, now:number):Directory {
     return [...(set.ipv4_prefixes ?? []), ...(set.ipv6_prefixes ?? [])]
   }).map(prefix=>{
     const cidr = prefix.includes('/') ? prefix : prefix+(prefix.includes(':')?'/128':'/32')
-    if (!ipaddr.isValidCIDR(cidr) || ipaddr.parseCIDR(cidr)[1]===0) throw Error('Invalid prefix')
+    if (ipaddr.parseCIDR(cidr)[1]===0) throw Error('Invalid prefix')
     return cidr
   })
   const age = doc.expires_after ?? 86400
   if (!prefixes.length || !Number.isInteger(age) || age<=0) throw Error('Invalid directory')
   return {prefixes,expires:now+Math.min(DAY,age*1000)}
 }
-
-export async function refreshDirectory(db:D1Database) {
+const sailNames={anthropic:'Claude-Agent',claudebot:'ClaudeBot',claudesearch:'Claude-SearchBot',claudeuser:'Claude-User'}
+export function ipPrefixes(body:string) {
+  const values=JSON.parse(body).prefixes
+  if(!Array.isArray(values)||!values.length||values.length>4096) throw Error()
+  return values.map(item=>{
+    const prefix=item.ipv4Prefix??item.ipv6Prefix
+    if(typeof prefix!=='string'||prefix.length>60||!prefix.includes('/')||ipaddr.parseCIDR(prefix)[1]===0) throw Error()
+    return prefix
+  }) as string[]
+}
+export async function refreshDirectory(db:D1Database,source:Source='anthropic') {
   try {
-    const res = await fetch('https://claude.com/.well-known/sail',{redirect:'manual',signal:AbortSignal.timeout(6000)})
-    // Workers supports manual redirects. Reject all non-2xx responses, including redirects.
-    if (!res.ok) throw Error()
-    const {prefixes,expires} = parseSail(await res.text(),Date.now())
-    await db.prepare("INSERT OR REPLACE INTO directory VALUES ('anthropic',?,?)")
-      .bind(expires,JSON.stringify(prefixes)).run()
+    const res=await fetch(directories[source],{redirect:'manual',signal:AbortSignal.timeout(6000)})
+    if(!res.ok) throw Error()
+    const body=await res.text(),now=Date.now()
+    if(body.length>300000) throw Error()
+    const save=(name:string,expires:number,values:unknown[])=>db.prepare('INSERT OR REPLACE INTO directory VALUES (?,?,?)')
+      .bind(name,expires,JSON.stringify(values))
+    if(source==='anthropic') {
+      const doc=parse(body) as unknown as Sail
+      await db.batch(Object.entries(sailNames).map(([name,service])=>{
+        const {expires,prefixes}=serviceDirectory(doc,now,service)
+        return save(name,expires,prefixes)
+      }))
+    } else if(source==='openai') {
+      const keys=publicKeys(body)
+      const live=keys.filter(k=>(k.nbf??0)<=now/1000&&(k.exp??Infinity)>now/1000)
+      if(!live.length) throw Error()
+      await save(source,Math.min(now+3600000,Math.max(...live.map(k=>(k.exp??Infinity)*1000))),keys).run()
+    } else await save(source,now+DAY,ipPrefixes(body)).run()
+    return true
   } catch {
-    // A provider outage must never result in a positive attribution.
-    await db.prepare("DELETE FROM directory WHERE provider='anthropic'").run()
+    // Keep an unexpired last successful snapshot. Reads always check its TTL.
+    return false
   }
+}
+export async function refreshScheduled(db:D1Database,time:number) {
+  const rotate:Source[]=['google','gpt','search','user','bing','ads']
+  await Promise.all([refreshDirectory(db),refreshDirectory(db,'openai'),
+    refreshDirectory(db,rotate[Math.floor(time/1800000)%rotate.length])])
 }
 
-type Signal = {kind: Kind; provider: 'anthropic'|'openai'|'unknown'; evidence: string}
-export function classify(headers: Headers, trustedIP?: string, directory?:Directory, now=Date.now()):Signal {
-  const ua = headers.get('User-Agent') ?? ''
-  const crawler = /\b(OAI-SearchBot|GPTBot|ClaudeBot|Claude-SearchBot|Googlebot|bingbot)\b/i.test(ua)
-  const fetcher = /\b(ChatGPT-User|Claude-User)\b/i.test(ua)
-  const claude = /(?:^|[\s;(])Claude-Agent(?=[\/\s;)]|$)/i.test(ua)
-  const openai = headers.get('Signature-Agent') === '"https://chatgpt.com"' || /\bChatGPT-Agent\b/i.test(ua)
-  const unknown:Signal = {kind:'unknown',provider:'unknown',evidence:'none'}
-  if ([crawler,fetcher,claude,openai].filter(Boolean).length!==1) return unknown
-  if (crawler || fetcher) return {...unknown,kind:crawler?'crawler':'fetcher',evidence:'header_only'}
-  if (claude && trustedIP && directory && directory.expires>now) {
-    try {
-      const ip = ipaddr.process(trustedIP)
-      if (directory.prefixes.some(p=>{
-        const [net,bits]=ipaddr.parseCIDR(p)
-        return net.kind()===ip.kind() && ip.match(net,bits)
-      })) return {kind:'agent_verified',provider:'anthropic',evidence:'claude_ua_sail'}
-    } catch { /* Missing or unusable evidence. */ }
-  }
-  return {kind:'agent_hint',provider:claude?'anthropic':'openai',evidence:'header_only'}
+export type Signal = {kind:Kind;provider:'anthropic'|'openai'|'other'|'unknown';service:string;evidence:string}
+const clients=[
+  ['Claude-Agent','anthropic','agent_hint','anthropic'],['ClaudeBot','claudebot','crawler','anthropic'],
+  ['Claude-SearchBot','claudesearch','crawler','anthropic'],['Claude-User','claudeuser','fetcher','anthropic'],
+  ['ChatGPT-Agent','openai','agent_hint','openai'],['GPTBot','gpt','crawler','openai'],
+  ['OAI-SearchBot','search','crawler','openai'],['ChatGPT-User','user','fetcher','openai'],
+  ['OAI-AdsBot','ads','crawler','openai'],['Googlebot','google','crawler','other'],['bingbot','bing','crawler','other']
+] as const
+const patterns=clients.map(([name])=>new RegExp('(?:^|[\\s;(])'+name+'(?=[/\\s;)]|$)','i'))
+function matches(ip:string,directory:Directory,now:number) {
+  if(directory.expires<=now) return false
+  try {
+    const addr=ipaddr.process(ip)
+    return directory.prefixes.some(p=>{
+      if(p.includes(':')!==(addr.kind()==='ipv6')) return false
+      const [net,bits]=ipaddr.parseCIDR(p)
+      return bits>0&&addr.match(net,bits)
+    })
+  } catch {return false}
 }
-export async function identify(db:D1Database, headers:Headers, trustedIP?:string) {
-  const hint = classify(headers)
-  if (trustedIP && hint.provider==='anthropic') {
-    try {
-      const row = await db.prepare("SELECT prefixes,expires FROM directory WHERE provider='anthropic'")
-        .first<{prefixes:string;expires:number}>()
-      if (row) return classify(headers,trustedIP,{prefixes:JSON.parse(row.prefixes),expires:row.expires})
-    } catch { /* Do not block a test while the directory is offline. */ }
+export function classify(headers:Headers,trustedIP?:string,directory?:Directory,now=Date.now()):Signal {
+  const ua=headers.get('User-Agent')??''
+  const found=clients.filter(([name],i)=>patterns[i].test(ua)||
+    (name==='ChatGPT-Agent'&&headers.get('Signature-Agent')==='"https://chatgpt.com"'))
+  const unknown:Signal={kind:'unknown',provider:'unknown',service:'',evidence:'none'}
+  if(found.length>1) return {...unknown,evidence:'conflict'}
+  if(!found.length) {
+    if(/\bprefetch\b/i.test(headers.get('Sec-Purpose')??headers.get('Purpose')??''))
+      return {...unknown,kind:'automation_likely',evidence:'prefetch'}
+    if(/\b(?:curl|wget|python-requests|python-httpx|HeadlessChrome|Playwright|Puppeteer|Go-http-client|Scrapy|axios)\b/i.test(ua))
+      return {...unknown,kind:'automation_likely',evidence:'automation_ua'}
+    if(/\b(?:[a-z0-9_-]+bot|spider|crawler)\b/i.test(ua)) return {...unknown,kind:'crawler',evidence:'header_only'}
+    return unknown
   }
-  return hint
+  const [service,source,kind,provider]=found[0]
+  if(source==='anthropic'&&trustedIP&&directory&&matches(trustedIP,directory,now))
+    return {kind:'agent_verified',provider,service,evidence:'claude_ua_sail'}
+  return {kind,provider,service,evidence:'header_only'}
+}
+export async function identify(db:D1Database,req:Request,trustedIP?:string):Promise<Signal> {
+  const hint=classify(req.headers)
+  const source=clients.find(([name])=>name===hint.service)?.[1]
+  if(!source||!trustedIP) return hint
+  if(source==='openai'&&!req.headers.has('signature')) return hint
+  try {
+    const now=Date.now()
+    const row=await db.prepare("SELECT prefixes,expires FROM directory WHERE provider=? AND expires>?")
+      .bind(source,now).first<{prefixes:string;expires:number}>()
+    if(!row) return {...hint,evidence:'no_directory'}
+    const data=JSON.parse(row.prefixes)
+    if(source==='openai') {
+      const evidence=await verifyChatGPT(db,req,data,now)??'unverified_signature'
+      return {...hint,kind:evidence==='verified_signature'?'agent_verified':'agent_hint',evidence}
+    }
+    if(!matches(trustedIP,{prefixes:data,expires:row.expires},now)) return {...hint,evidence:'ip_mismatch'}
+    if(source==='anthropic') return {...hint,kind:'agent_verified',evidence:'claude_ua_sail'}
+    return {...hint,evidence:'verified_ip'}
+  } catch {return {...hint,evidence:'check_unavailable'}}
 }

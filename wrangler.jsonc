@@ -23,6 +23,7 @@
     { "name": "ACTIONS", "namespace_id": "28502", "simple": { "limit": 60, "period": 60 } },
     { "name": "CHECKS", "namespace_id": "28503", "simple": { "limit": 30, "period": 60 } },
     { "name": "AUTH_FAIL", "namespace_id": "28504", "simple": { "limit": 10, "period": 60 } },
+    { "name": "BEACONS", "namespace_id": "28506", "simple": { "limit": 180, "period": 60 } },
     { "name": "INVITES", "namespace_id": "28505", "simple": { "limit": 60, "period": 60 } }
   ],
   "triggers": { "crons": ["7,37 * * * *", "19 3 * * *"] }

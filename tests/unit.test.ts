@@ -48,13 +48,14 @@ describe('provider evidence',()=>{
 // Exercise the same migrations and SQL as D1 against a private SQLite database.
 function database() {
   const sql=new DatabaseSync(':memory:')
-  sql.exec(['0001_init','0002_playground'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
+  sql.exec(['0001_init','0002_playground','0003_visits'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n'))
   const db={
     prepare(query:string){
       const statement=sql.prepare(query)
       let args:any[]=[]
       return {
         bind(...items:any[]){args=items;return this},
+        run(){return statement.run(...args)},
         first(){return statement.get(...args)??null},
         all(){return {results:statement.all(...args)}}
       }
@@ -170,7 +171,7 @@ describe('daily practice',()=>{
     const noon=Date.parse('2026-04-04T12:00Z'),start=noon+12*HOUR-100,after=start+1000,day=edition(start)
     const run_id=crypto.randomUUID()
     await practiceStart(db,{run_id,edition:day,via:'catalog',task:'form'},start)
-    const a=await practiceSubmit(db,{run_id,answer:dailySet(day).parcel},new Headers(),undefined,after)
+    const a=await practiceSubmit(db,{run_id,answer:dailySet(day).parcel},new Request('http://localhost/api/playground/submit'),undefined,after)
     const {receipt}=await a.json() as any
     expect(receipt.edition).toBe(day)
     expect(normalizeCode(receipt.code.toLowerCase())).toBe(receipt.code)
@@ -224,4 +225,104 @@ test('owner and web article visits stay separate from a GitHub article action',a
   expect(report.articleLinks.some(r=>r.via==='owner')).toBe(false)
   expect(report.goal).toEqual([{via:'github_csv',n:1}])
   sql.close()
+})
+import {publicKeys,verifyChatGPT} from '../src/signature'
+import {identify,ipPrefixes} from '../src/source'
+import {infer,journeys} from '../src/journeys'
+import {flags,type VisitEvent} from '../src/model'
+import {record,observe,referral} from '../src/visits'
+
+describe('request-specific evidence',()=>{
+  test('valid Ed25519, duplicate receipt, method, path, expiry, untrusted key, authority-only signature',async()=>{
+    const {db,sql}=database()
+    const pair=await crypto.subtle.generateKey('Ed25519',true,['sign','verify'])
+    const jwk=await crypto.subtle.exportKey('jwk',pair.publicKey)
+    const kid='a'.repeat(43),created=Math.floor(Date.now()/1000),time=created*1000
+    const keys=publicKeys(JSON.stringify({keys:[{...jwk,kid,nbf:created-60,exp:created+500}]}))
+    const signed=async(full:boolean)=>{
+      const fields=[['@authority','test.example'],...(full?[['@method','POST'],['@path','/api/high-five']]:[]),['signature-agent','"https://chatgpt.com"']]
+      const params='('+fields.map(([name])=>'"'+name+'"').join(' ')+');created='+created+';keyid="'+kid+'";expires='+(created+60)+';nonce="fixture1";tag="web-bot-auth";alg="ed25519"'
+      const input=fields.map(([name,value])=>'"'+name+'": '+value).join('\n')+'\n"@signature-params": '+params
+      const signature=await crypto.subtle.sign('Ed25519',pair.privateKey,new TextEncoder().encode(input))
+      return new Request('https://test.example/api/high-five',{method:'POST',headers:{'Signature-Agent':'"https://chatgpt.com"',
+        'Signature-Input':'sig1='+params,'Signature':'sig1=:'+Buffer.from(signature).toString('base64')+':'}})
+    }
+    const req=await signed(true)
+    const verify=(r:Request)=>verifyChatGPT(db,r,keys,time)
+    expect(await verify(new Request(req.url,{headers:req.headers}))).toBeUndefined()
+    expect(await verify(new Request('https://test.example/api/runs',{method:'POST',headers:req.headers}))).toBeUndefined()
+    expect(await verifyChatGPT(db,req,keys,time+60000)).toBeUndefined()
+    expect(await verifyChatGPT(db,req,[{...keys[0],kid:'b'.repeat(43)}],time)).toBeUndefined()
+    sql.prepare('INSERT INTO directory VALUES (?,?,?)').run('openai',time+60000,JSON.stringify(keys))
+    expect((await identify(db,req)).kind).toBe('agent_hint')
+    expect(await identify(db,req,'192.0.2.1')).toMatchObject({kind:'agent_verified',evidence:'verified_signature'})
+    expect(await verify(req)).toBe('signature_seen')
+    expect(await verify(await signed(false))).toBe('signed_host')
+    await cleanup(db,time+61000)
+    expect(sql.prepare('SELECT * FROM signature_receipts').all()).toEqual([])
+  })
+  test('crawler and fetcher use only the correct fresh official network with a matching client',async()=>{
+    const {db,sql}=database()
+    const make=(ua:string)=>new Request('https://test.example/',{headers:{'User-Agent':ua}})
+    const nets=ipPrefixes('{"prefixes":[{"ipv4Prefix":"192.0.2.0/25"},{"ipv6Prefix":"2001:db8::/64"}]}')
+    expect(()=>ipPrefixes('{"prefixes":[{"ipv4Prefix":"0.0.0.0/0"}]}')).toThrow()
+    for(const name of ['gpt','user','bing','google','claudesearch']) sql.prepare('INSERT INTO directory VALUES (?,?,?)')
+      .run(name,Date.now()+(name==='bing'?-5000:60000),JSON.stringify(nets))
+    for(const name of ['GPTBot','Googlebot','Claude-SearchBot']) expect(await identify(db,make(name+'/1.0'),'192.0.2.2'))
+      .toMatchObject({kind:'crawler',service:name,evidence:'verified_ip'})
+    expect(await identify(db,make('ChatGPT-User/1.0'),'2001:db8::5')).toMatchObject({kind:'fetcher',evidence:'verified_ip'})
+    expect((await identify(db,make('bingbot'),'192.0.2.2')).evidence).toBe('no_directory')
+    expect((await identify(db,make('GPTBot'),'192.0.2.192')).evidence).toBe('ip_mismatch')
+    expect((await identify(db,make('GPTBot'))).evidence).toBe('header_only')
+    expect((await identify(db,make('GPTBot Googlebot'),'192.0.2.2')).kind).toBe('unknown')
+    expect((await identify(db,make('Mozilla/5.0'),'192.0.2.2')).kind).toBe('unknown')
+  })
+})
+test('visit estimates remain separate from per-request evidence',()=>{
+  const base={kind:'unknown',flags:flags.js,first_input:100,span:2900,evidence:'none'} as VisitEvent
+  const human={...base,flags:flags.js|flags.pointer|flags.scroll|flags.spaced}
+  expect(infer([human]).kind).toBe('human_likely')
+  expect(infer([{...human,span:2000}]).kind).toBe('unknown')
+  expect(infer([{...human,flags:human.flags|flags.webdriver}]).kind).toBe('automation_likely')
+  expect(infer([{...base,flags:flags.js|flags.registered}]).kind).toBe('unknown')
+  expect(infer([{...base,channel:'webmcp'}]).kind).toBe('agent_hint')
+  expect(infer([{...base,flags:flags.js|flags.invoked}]).kind).toBe('agent_hint')
+  expect(infer([{...human,evidence:'conflict'}]).kind).toBe('unknown')
+})
+test('report redacts identifiers, handles privacy controls and isolates owner and tab activity',async()=>{
+  const {db,sql}=database()
+  const visit=crypto.randomUUID()
+  const headers={'X-Ahf-Visit':visit,'Referer':'https://github.com/private/path?q=secret','User-Agent':'Mozilla secret'}
+  const req=new Request('https://test.example/',{headers})
+  expect(referral('https://github.com.bad.example')).toBe('other')
+  const page=await record(db,req,undefined,now-3000,'page','/','github')
+  const observed={page,visit,first:500,flags:flags.js|flags.pointer,span:1000}
+  await observe(db,req,observed,now)
+  await expect(observe(db,req,{...observed,kind:'agent_verified'},now)).rejects.toThrow()
+  await record(db,req,undefined,now-1000,'file','/llms.txt','owner')
+  await record(db,req,undefined,now,'start','/','github')
+  for(const name of ['DNT','Sec-GPC']) await record(db,new Request(req.url,{headers:{...headers,[name]:'1'}}),undefined,now,'page','/','github')
+  const all=await summarize(db,options,now)
+  expect(all.events).toHaveLength(3)
+  expect(journeys(all.events)).toHaveLength(2)
+  expect(JSON.stringify(all)).not.toContain(visit)
+  expect(JSON.stringify(all)).not.toContain('secret')
+  const external=await summarize(db,{...options,owner:false},now)
+  expect(external.events.map(r=>r.action)).toEqual(['page','start'])
+  expect(external.events[0]).toMatchObject({flags:3,kind:'unknown',ref:'github.com'})
+  await cleanup(db,now+TTL)
+  expect(sql.prepare('select * from visit_events').all()).toHaveLength(0)
+})
+test('server evidence covers older events even when the route view is paged',async()=>{
+  const {db,sql}=database()
+  const insert=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence)
+    VALUES(?,?,?,'github','none','','/','page','crawler','other','Googlebot','verified_ip')`)
+  for(let i=0;i<503;i++) insert.run('event-'+i,'tab-'+i,now-503+i)
+  const latest=await summarize(db,options,now)
+  const older=await summarize(db,{...options,eventPage:1},now)
+  expect(latest.eventCount).toBe(503)
+  expect(latest.events.length).toBe(500)
+  expect(older.events.length).toBe(3)
+  expect(older.events.at(-1)!.at).toBeLessThan(latest.events[0].at)
+  expect(older.evidenceCounts).toEqual([{kind:'crawler',service:'Googlebot',evidence:'verified_ip',n:503,pages:503,files:0,fives:0}])
 })

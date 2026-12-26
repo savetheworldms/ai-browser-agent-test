@@ -1,4 +1,5 @@
-import { vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
+import {journeys} from '../src/journeys'
+import { flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const value=(id:string)=>el<HTMLSelectElement>(id).value
@@ -8,7 +9,7 @@ const stamp=(time:number)=>new Date(time).toISOString().slice(0,19).replace('T',
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:1})
 const rate=(n:number,d:number)=>d?fmt(100*n/d)+'%':'—'
 const sources=Object.fromEntries(vias.map(t=>[t,sourceLabel(t)])) as Record<Via,string>
-const labels:Record<Kind,string>={unknown:'Неизвестный',agent_hint:'Возможный агент',agent_verified:'Подтверждён',crawler:'Поисковый робот',fetcher:'Загрузчик'}
+const labels:Record<Kind,string>={human_likely:'Вероятно человек',automation_likely:'Автоматизация',unknown:'Неизвестно',agent_hint:'Возможный агент',agent_verified:'Агент подтверждён',crawler:'Краулер',fetcher:'Загрузчик'}
 const buttons={ui:'Кнопка',webmcp:'WebMCP'}
 function node(tag:string,label:string|number) {
   const x=document.createElement(tag)
@@ -22,8 +23,9 @@ function metrics(id:string,values:Record<string,string|number>) {
     return col
   }))
 }
-function table(id:string,columns:string[],rows:(string|number)[][]) {
-  if(!rows.length) {el(id).replaceChildren(node('p','За выбранный период записей нет.'));return}
+function table(id:string|HTMLElement,columns:string[],rows:(string|number)[][]) {
+  const root=typeof id==='string'?el(id):id
+  if(!rows.length) {root.replaceChildren(node('p','За выбранный период записей нет.'));return}
   const t=document.createElement('table')
   const h=t.createTHead().insertRow()
   for(const col of columns) h.append(node('th',col))
@@ -32,7 +34,7 @@ function table(id:string,columns:string[],rows:(string|number)[][]) {
     const tr=body.insertRow()
     for(const cell of row) tr.append(node('td',cell))
   }
-  el(id).replaceChildren(t)
+  root.replaceChildren(t)
 }
 function render(data:Report) {
   const {at,from,observation:obs,funnel:f,invites:i,goal,breakdown,pages,feed}=data
@@ -44,13 +46,13 @@ function render(data:Report) {
   target.replaceChildren(node('div','Внешние действия с подтверждённым источником'),node('h2',summary+' из 10'),node('p',status))
   if(obs) target.append(node('p',stamp(obs.start)+' — '+stamp(obs.end)+' UTC · исключено '+fmt(data.excluded/60000)+' мин'))
   target.append(node('p',goal.map(row=>sources[row.via]+' '+row.n).join('  ·  ')))
-  target.append(node('p',(data.directory?'Claude · UA + SAIL до '+stamp(data.directory)+' UTC.':'Проверка источника недоступна.')+' ChatGPT · только признак по заголовку.'))
-  text('period',stamp(from)+' — '+stamp(at)+' UTC · по времени начала теста')
+  renderVisits(data)
+  text('period',stamp(from)+' — '+stamp(at)+' UTC · по времени событий или начала теста')
   metrics('funnel',{'Запущено':f.started,'Дали пять':f.completed,'Код проверили':f.verified,'В действие':rate(f.completed,f.started),'В проверку':rate(f.verified,f.completed)})
   metrics('invites',{'Скопировали':i.sent,'Открыли':i.opened,'Дали пять':i.completed,'Код проверили':i.verified})
   const sum=(c:string)=>breakdown.reduce((n,r)=>n+(r.channel===c?r.n:0),0)
   text('breakdown',`Кнопка · ${sum('ui')}    WebMCP · ${sum('webmcp')}    Последние 50 действий. Фильтры клиента и способа применяются только здесь.`)
-  const evidence:Record<string,string>={claude_ua_sail:'UA + SAIL',none:'—',header_only:'Заголовок'}
+
   table('feed',['Время UTC','Вход / переход','Клиент','Основание','Способ','Секунд','Код','Проверка'],feed.map(r=>[
     stamp(r.completed_at),sources[r.via]+' / '+r.referrer_group,
     (r.provider==='anthropic'?'Claude · ':r.provider==='openai'?'ChatGPT · ':'')+labels[r.action_class],
@@ -79,21 +81,25 @@ function render(data:Report) {
   table('visits',['Клиент','Последний запрос UTC','За текущий час'],Array.from(last,([k,v])=>[labels[k],stamp(v.time),v.n]))
   table('hours',['Час UTC','Клиент','Запросы'],pages.map(r=>[stamp(r.hour_utc).slice(0,16)+(r.hour_utc===data.hour?' · текущий':''),labels[r.request_class],r.n]))
 }
-let token='',current:AbortController|undefined
+let eventPage=0,token='',current:AbortController|undefined
 function logout() {
   current?.abort()
   token=''
+  eventPage=0
+  cached=undefined
+  selected=''
+  el<HTMLSelectElement>('route-event').value=''
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
+  for(const id of ['coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {
   if(!token) return
   current?.abort()
   const controller=current=new AbortController()
-  const params=new URLSearchParams({days:value('days'),via:value('via'),kind:value('kind'),channel:value('channel'),owner:checked('owner')?'1':'0'})
+  const params=new URLSearchParams({page:String(eventPage),days:value('days'),via:value('via'),kind:value('kind'),channel:value('channel'),owner:checked('owner')?'1':'0'})
   try {
     const response=await fetch('/api/admin/summary?'+params,{headers:{Authorization:'Bearer '+token},signal:controller.signal})
     if(response.status===401) {logout();text('error','Проверьте токен и настройки сервера.');return}
@@ -118,8 +124,112 @@ el('login').onsubmit=e=>{
 }
 el('exit').onclick=logout
 el('reload').onclick=refresh
-for(const id of ['days','via','kind','channel','owner']) el(id).onchange=refresh
-function poll() {if(token&&!current&&checked('auto')&&!document.hidden&&!el('data').hidden) void refresh()}
+el('newer').onclick=()=>{eventPage=Math.max(0,eventPage-1);void refresh()}
+el('older').onclick=()=>{eventPage++;void refresh()}
+for(const id of ['days','via','kind','channel','owner']) el(id).onchange=()=>{
+  if(['days','owner','via'].includes(id)) eventPage=0
+  if(id==='via'&&value('via')==='owner') el<HTMLInputElement>('owner').checked=true
+  if(id==='owner'&&!checked('owner')&&value('via')==='owner') el<HTMLSelectElement>('via').value=''
+  void refresh()
+}
+function poll() {if(!eventPage&&token&&!current&&checked('auto')&&!document.hidden&&!el('data').hidden) void refresh()}
 document.addEventListener('visibilitychange',poll)
 addEventListener('pagehide',logout)
 setInterval(poll,15000)
+const evidence:Record<string,string>={
+  claude_ua_sail:'Имя и сеть SAIL',none:'Мало данных',header_only:'Только заголовок',verified_ip:'Имя и официальная сеть',
+  ip_mismatch:'Сеть не совпала',no_directory:'Нет свежего списка',check_unavailable:'Сбой проверки',conflict:'Противоречие',
+  signed_host:'Подписан только домен',verified_signature:'Подпись проверена',signature_seen:'Повтор подписи',
+  unverified_signature:'Подпись не подтверждена',automation_ua:'Клиент автоматизации',webdriver:'WebDriver',
+  prefetch:'Предзагрузка',tool:'Заявлен WebMCP',input:'Прокрутка и ввод с паузой'
+}
+const names:Record<string,string>={anthropic:'Claude-Agent',claudebot:'ClaudeBot',claudesearch:'Claude-SearchBot',
+  claudeuser:'Claude-User',openai:'ChatGPT · ключи',gpt:'GPTBot',search:'OAI-SearchBot',user:'ChatGPT-User',
+  ads:'OAI-AdsBot',google:'Googlebot',bing:'Bingbot'}
+const actionNames:Record<string,string>={page:'Страница',file:'Запрос файла',start:'Запуск',high_five:'Дали пять',
+  practice_start:'Начали задание',practice_pass:'Решили задание',practice_miss:'Ошибка в задании',
+  verified:'Код проверен',invalid:'Код не найден',invite:'Скопировали задачу'}
+const pathNames:Record<string,string>={'/':'Кот','/guides':'Статьи','/playground':'Тренажёр','/playground/booking':'Рейс',
+  '/playground/form':'Посылка','/playground/table':'Таблица'}
+for(const id of guideIds) pathNames['/guides/'+guideFiles[id].slug]=guideFiles[id].label
+const linkNames={...sources,home:'Главная',catalog:'Каталог'}
+const refer=(e:VisitEvent)=>e.ref==='none'?'нет реферера':e.ref==='other'?'другой сайт':e.ref
+const stage=(r:VisitEvent)=>r.action==='page'||r.action==='file'?pathNames[r.resource]??r.resource.split('/').pop()!:actionNames[r.action]
+const trace=(r:VisitEvent)=>{
+  const list=[]
+  for(const [key,name] of Object.entries({js:'JS',pointer:'касание / мышь',keyboard:'клавиатура',scroll:'прокрутка',
+    webdriver:'WebDriver',registered:'WebMCP готов',failed:'ошибка WebMCP',invoked:'вызов WebMCP'})) {
+    if(r.flags&flags[key as keyof typeof flags]) list.push(name)
+  }
+  if(r.first_input!==null) list.push('первая активность через '+fmt(r.first_input/1000)+' с')
+  if(r.channel) list.push(r.channel==='webmcp'?'WebMCP':'Кнопка')
+  return list.join(' · ')||'—'
+}
+let cached:Report|undefined,selected:Kind|''=''
+el('all-visits').onclick=()=>{selected='';if(cached) renderVisits(cached)}
+el('route-event').onchange=()=>{if(cached) renderVisits(cached)}
+function renderVisits(data:Report) {
+  cached=data
+  const filter=value('via')
+  const visits=journeys(data.events).filter(v=>!filter||v.first.via===filter)
+  table('signals',['Клиент','Сервис','Основание','Всего','Страницы','Файлы','Дали пять'],
+    data.evidenceCounts.map(r=>[labels[r.kind],r.service||'—',evidence[r.evidence]||'—',r.n,r.pages,r.files,r.fives]))
+  el('paging').hidden=data.eventCount<=500&&data.eventPage===0
+  el<HTMLButtonElement>('newer').disabled=data.eventPage===0
+  el<HTMLButtonElement>('older').disabled=data.eventCount<=(data.eventPage+1)*500
+  text('coverage',`Визиты по первой метке — ${visits.length}. События за период — ${data.events.length} из ${data.eventCount}. ${data.eventCount>500?'Страница '+(data.eventPage+1)+' из '+Math.ceil(data.eventCount/500)+'. На границе страниц маршрут может разделиться. ':''}${data.eventPage?'Автообновление приостановлено. ':''}Один визит может включать несколько запросов.${checked('owner')?' Свои тесты включены.':''}`)
+  table('directory-list',['Сервис','Справочник','Актуален до, UTC'],Object.entries(names).map(([k,name])=>{
+    const row=data.directories.find(item=>item.provider===k)
+    return [name,k==='openai'?'Ed25519':'IP',data.local?'Локальный режим':row?stamp(row.expires):'Проверка недоступна']
+  }))
+  const order:Kind[]=['agent_verified','agent_hint','crawler','fetcher','automation_likely','human_likely','unknown']
+  el('classes').replaceChildren(...order.map(k=>{
+    const button=node('button','')
+    button.append(node('b',visits.filter(v=>v.kind===k).length),node('span',labels[k]))
+    button.dataset.kind=k
+    button.setAttribute('aria-pressed',String(selected===k))
+    button.onclick=()=>{selected=selected===k?'':k;renderVisits(data)}
+    return button
+  }))
+  const chosen=visits.filter(v=>!selected||v.kind===selected)
+  const events=chosen.flatMap(v=>v.rows)
+  const total=(flag:number)=>events.filter(e=>e.flags&flag).length
+  metrics('web-metrics',{'Поддержка':total(flags.supported),'Регистрация':total(flags.registered),
+    'Ошибка регистрации':total(flags.failed),'Был вызов':total(flags.invoked),
+    'Дали пять':events.filter(e=>e.channel==='webmcp').length})
+  const origins=new Map<string,number[]>()
+  for(const {first,rows} of chosen) {
+    const key=linkNames[first.via]+' · '+refer(first)
+    const totals=origins.get(key)??[0,0,0,0,0]
+    totals[0]++
+    ;['file','practice_pass','high_five','verified'].forEach((a,i)=>{totals[i+1]+=rows.filter(r=>r.action===a).length})
+    origins.set(key,totals)
+  }
+  table('origins',['Метка · реферер','Визиты','Файлы','Задания решены','Дали пять','Проверки кода'],
+    Array.from(origins,([k,v])=>[k,...v]).sort((a,b)=>Number(b[1])-Number(a[1])))
+  const event=value('route-event')
+  const matches=chosen.filter(v=>!event||v.rows.some(e=>event==='tool'?e.flags&flags.invoked:e.action===event))
+  text('route-total',`${selected?labels[selected]:'Все категории'} · визиты — ${matches.length}. Раскройте строку для просмотра событий и оснований оценки.`)
+  const opened=new Set(Array.from(el('routes').querySelectorAll('details[open]'),item=>item.id))
+  const list=matches.map(({first,rows,last,kind,reason})=>{
+    const item=document.createElement('details')
+    item.id='route-'+first.at+'-'+first.visit
+    const services=Array.from(new Set(rows.map(r=>r.service).filter(Boolean))).join(', ')
+    const summary=node('summary',[stamp(first.at)+' UTC',labels[kind],services,evidence[reason],linkNames[first.via],refer(first),
+      first.country,fmt((last.at-first.at)/1000)+' с'].filter(Boolean).join('  ·  '))
+    summary.append(node('small',rows.slice(0,8).map(stage).join(' → ')+(rows.length>8?' … +'+(rows.length-8):'')))
+    const box=node('div','')
+    box.className='scroll'
+    function fill(){
+      if(box.childElementCount) return
+      table(box,['От начала','Событие','Ресурс','Метка','Клиент и основание','Сигналы'],rows.map(r=>[
+        '+'+fmt((r.at-first.at)/1000)+' с',actionNames[r.action],r.resource,linkNames[r.via],
+        [r.service,labels[r.kind],evidence[r.evidence]].filter(Boolean).join(' · '),trace(r)]))
+    }
+    item.ontoggle=()=>{if(item.open) fill()}
+    item.append(summary,box)
+    if(opened.has(item.id)) {item.open=true;fill()}
+    return item
+  })
+  el('routes').replaceChildren(...(list.length?list:[node('p','За выбранный период таких визитов нет.')]))
+}

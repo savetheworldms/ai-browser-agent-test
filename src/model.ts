@@ -14,13 +14,23 @@ export const isGuideTag=(via:string)=>guideTags.some(t=>t===via)
 export const vias = ['github','prompt','owner','unmarked','playground',...guideTags] as const
 export const groups = ['github','search','ai','other','none'] as const
 export const channels = ['ui','webmcp'] as const
-export const kinds = ['unknown','crawler','fetcher','agent_hint','agent_verified'] as const
+export const kinds = ['unknown','human_likely','automation_likely','crawler','fetcher','agent_hint','agent_verified'] as const
 export type Kind = typeof kinds[number]
 export type Via = typeof vias[number]
 export type Channel = typeof channels[number]
 export interface Completion {ok: true; code: string; completed_at: string; channel: Channel}
 export interface Observation {start: number; end: number; windows: [number,number][]}
+export const flags={js:1,pointer:2,keyboard:4,scroll:8,webdriver:16,supported:32,registered:64,failed:128,invoked:256,spaced:512} as const
+export type VisitEvent={
+  visit:number;at:number;via:Entry;ref:string;country:string;resource:string;action:string;kind:Kind
+  provider:string;service:string;evidence:string;channel:string;flags:number;first_input:number|null;span:number
+}
 export interface Report {
+  directories:{provider:string;expires:number}[]
+  events:VisitEvent[]
+  eventPage:number
+  eventCount:number
+  evidenceCounts:{kind:Kind;service:string;evidence:string;n:number;pages:number;files:number;fives:number}[]
   practice:PracticeReport
   articleLinks:{via:Via;requests:number;started:number;finished:number;verified:number;agents:number}[]
   local: boolean; at: number; from: number; hour: number; directory: number|null

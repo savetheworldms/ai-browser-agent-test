@@ -1,3 +1,4 @@
+import {visitHeaders,webMcp} from './visit'
 import {isGuideTag,normalizeCode, taskNames, type Task, vias, type Completion, type Channel, type Via} from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
@@ -36,7 +37,7 @@ class Failure extends Error {
   constructor(public status:number) {super('Request failed')}
 }
 async function post<T>(path:string,body:object):Promise<T> {
-  const response=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},
+  const response=await fetch('/api/'+path,{method:'POST',headers:{...visitHeaders(),'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(10000)})
   if(!response.ok) throw new Failure(response.status)
   return response.json()
@@ -179,6 +180,7 @@ async function register() {
   const context=(document as Document&{modelContext?:Manager}).modelContext
   const manager=context??(window as Window&{toolManager?:Manager}).toolManager
   if(!manager?.registerTool) return
+  webMcp('supported')
   const controller=registration=new AbortController()
   const name='give_high_five'
   const properties={
@@ -190,11 +192,13 @@ async function register() {
       name,...(context?properties:{naturalLanguageProperties:properties}),
       execute:async(input:unknown={})=>{
         if(!input || typeof input!=='object' || Array.isArray(input) || Object.keys(input).length) throw TypeError('Expected an empty object.')
+        webMcp('invoked')
         return complete('webmcp')
       }
     },{signal:controller.signal})
+    webMcp('registered')
     if(manager.unregisterTool) controller.signal.addEventListener('abort',()=>manager.unregisterTool!(name),{once:true})
-  } catch { controller.abort() }
+  } catch { webMcp('failed');controller.abort() }
 }
 addEventListener('pagehide',()=>{registration?.abort();registration=undefined})
 addEventListener('pageshow',e=>{if(e.persisted) void register()})

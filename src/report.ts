@@ -25,7 +25,7 @@ export function observation(date:string, exclusions:string):Observation|null {
   return {start,end,windows}
 }
 export async function summarize(db:D1Database, filters:{
-  days:number; via:string; kind:string; channel:string; owner:boolean; local:boolean; date:string; exclusions:string
+  eventPage?:number;days:number; via:string; kind:string; channel:string; owner:boolean; local:boolean; date:string; exclusions:string
 },at=Date.now()):Promise<Report> {
   const {days,via,kind,channel,owner,local,date,exclusions}=filters
   const from=at-days*DAY, hour=Math.floor(at/HOUR)*HOUR
@@ -52,7 +52,7 @@ export async function summarize(db:D1Database, filters:{
       (SELECT i.id, max(r.started_at) opened, max(r.completed_at) done, max(r.first_verified_at) checked
        FROM invitations i LEFT JOIN runs r ON r.invitation=i.id
        WHERE i.created_at>=? AND i.created_at<=? GROUP BY i.id)`).bind(from,at),
-    db.prepare("SELECT expires FROM directory WHERE provider='anthropic' AND expires>?").bind(at),
+    db.prepare("SELECT provider,expires FROM directory WHERE expires>?").bind(at),
     db.prepare(`SELECT task,via,count(*) started,count(completed_at) finished,count(first_verified_at) verified,
       sum(CASE WHEN completed_at IS NOT NULL AND mistakes=0 THEN 1 ELSE 0 END) first_try,
       sum(CASE WHEN action_class='agent_verified' THEN 1 ELSE 0 END) agent,
@@ -72,6 +72,13 @@ export async function summarize(db:D1Database, filters:{
         FROM sources s LEFT JOIN views v ON s.via=v.via LEFT JOIN actions a ON s.via=a.via`)
       .bind(...labels,Math.floor(from/HOUR)*HOUR,hour,from,at)
   ]
+  const eventPage=filters.eventPage??0
+  const window='at>=? AND at<=?'+(owner?'':" AND via!='owner'")
+  queries.push(db.prepare(`SELECT visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel,
+    flags,first_input,span FROM visit_events WHERE ${window} ORDER BY at DESC,rowid DESC LIMIT 500 OFFSET ?`).bind(from,at,eventPage*500),
+    db.prepare(`SELECT kind,service,evidence,count(*) n,sum(action='page') pages,sum(action='file') files,
+      sum(action='high_five') fives FROM visit_events WHERE ${window}
+      GROUP BY kind,service,evidence ORDER BY n DESC`).bind(from,at))
   if(!local && obs && at>=obs.start) {
     const {start,end,windows}=obs
     queries.push(db.prepare(`SELECT via,count(*) n FROM runs
@@ -80,10 +87,18 @@ export async function summarize(db:D1Database, filters:{
       ${windows.map(()=>'AND (started_at<? OR started_at>=?) AND (completed_at<? OR completed_at>=?)').join(' ')}
       GROUP BY via`).bind(start,end,at,start,...windows.flatMap(([a,b])=>[a,b,a,b])))
   }
-  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,articleLinks,goal]=await db.batch<Record<string,unknown>>(queries)
+  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,articleLinks,events,count,goal]=await db.batch<Record<string,unknown>>(queries)
+  // Never send the random browser identifiers back in the report.
+  const numbers=new Map<string,number>()
+  const rows=events.results.reverse().map(row=>{
+    const key=(row.via==='owner'?'owner/':'public/')+row.visit
+    if(!numbers.has(key)) numbers.set(key,numbers.size+1)
+    return {...row,visit:numbers.get(key)}
+  })
   return {local,at,from,hour,observation:obs,invalid,
     excluded:obs?.windows.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,at)-a),0)??0,
-    directory:local?null:directory.results[0]?.expires??null,
+    directory:local?null:directory.results.find(d=>d.provider==='anthropic')?.expires??null,
+    directories:local?[]:directory.results,events:rows,eventPage,eventCount:count.results.reduce((n,r)=>n+Number(r.n),0),evidenceCounts:count.results,
     practice:{groups:groups.results,traffic:traffic.results},articleLinks:articleLinks.results,
     funnel:funnel.results[0], breakdown:breakdown.results, feed:feed.results, pages:pages.results,
     invites:invites.results[0],goal:goal?.results??[]} as Report
@@ -95,6 +110,8 @@ export async function cleanup(db:D1Database, now=Date.now()) {
     db.prepare('DELETE FROM runs WHERE completed_at<=? OR (completed_at IS NULL AND started_at<=?)').bind(cutoff,cutoff),
     db.prepare('DELETE FROM invitations WHERE created_at<=?').bind(cutoff),
     db.prepare('DELETE FROM page_counts WHERE hour_utc<=?').bind(cutoff),
+    db.prepare('DELETE FROM visit_events WHERE at<=?').bind(cutoff),
+    db.prepare('DELETE FROM signature_receipts WHERE expires<=?').bind(now),
     db.prepare('DELETE FROM directory WHERE expires<=?').bind(now),
     db.prepare('DELETE FROM practice WHERE completed_at<=? OR (completed_at IS NULL AND started_at<=?)').bind(cutoff,cutoff),
     db.prepare('DELETE FROM practice_counts WHERE hour_utc<=?').bind(cutoff)

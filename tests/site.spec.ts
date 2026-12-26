@@ -1,5 +1,7 @@
 import {existsSync} from 'node:fs'
 import {test,expect,type APIRequestContext, type Page} from '@playwright/test'
+import {flags} from '../src/model'
+import {journeys} from '../src/journeys'
 import {randomUUID} from 'node:crypto'
 
 const origin='http://127.0.0.1:8791'
@@ -136,6 +138,8 @@ test('mock WebMCP validates arguments and shares the same result',async({page,re
   expect((await report(request)).funnel.completed).toBe(before)
   const result=await page.evaluate(()=>(window as any).tool.execute({}))
   expect(result.channel).toBe('webmcp')
+  await expect.poll(async()=>journeys((await report(request)).events).some(v=>v.kind==='agent_hint'&&
+    v.rows.some(e=>e.flags&flags.registered&&e.flags&flags.invoked)&&v.rows.some(e=>e.channel==='webmcp'&&e.kind!=='agent_verified'))).toBe(true)
   await expect(page.locator('#status strong')).toHaveText(result.code)
   await page.evaluate(()=>document.getElementById('five')!.click())
   expect((await report(request)).funnel.completed).toBe(before+1)
@@ -437,6 +441,9 @@ test('from GitHub article to copied invitation and one verified high five',async
   }
   await page.locator('.story.guide_csv').click()
   await expect(page).toHaveURL(/csv-commas-quotes-newlines\?via=github_csv/)
+  const downloaded=page.waitForEvent('download')
+  await page.locator('.try-actions a[download]').click()
+  expect((await downloaded).suggestedFilename()).toBe('quoted-fields.csv')
   await page.locator('#copy-question').click()
   await expect(page.locator('#copied')).toContainText('Copied')
   const prompt=await page.evaluate(()=>navigator.clipboard.readText())
@@ -457,6 +464,10 @@ test('from GitHub article to copied invitation and one verified high five',async
   expect((await post(request,'verify',{code})).ok()).toBe(true)
   await agent.close()
   const summary=await report(request)
+  const route=journeys(summary.events).find(v=>v.rows.some(r=>r.action==='file'&&r.via==='github_csv'))!
+  expect(route.first.via).toBe('github_guides')
+  expect(route.rows.map(r=>r.action)).toEqual(expect.arrayContaining(['page','file','start','invite']))
+  expect(route.rows.some(r=>r.action==='high_five')).toBe(false)
   expect(summary.articleLinks.find((r:any)=>r.via==='github_csv')).toMatchObject({requests:2,started:2,finished:1,verified:1,agents:0})
   expect(summary.articleLinks.find((r:any)=>r.via==='guide_csv').finished).toBe(0)
   await page.goto('/admin')
@@ -464,10 +475,38 @@ test('from GitHub article to copied invitation and one verified high five',async
   await page.locator('#login button').click()
   await expect(page.locator('#guide-outcomes')).toContainText('GitHub · Чтение CSV')
   await expect(page.locator('#guide-traffic')).toContainText('quoted-fields.csv')
+  await page.locator('#route-event').selectOption('file')
+  await page.locator('#routes details').filter({hasText:'quoted-fields.csv'}).first().locator('summary').click()
+  await expect(page.locator('#routes table').first()).toContainText('Скопировали задачу')
+  await page.setViewportSize({width:390,height:844})
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
   await page.locator('#exit').click()
   await expect(page.locator('#guide-outcomes')).toBeEmpty()
 })
 
+test('owner journey links the guide, the cat and verification, but no raw code or untrusted fields',async({page,request})=>{
+  const visit=page.waitForResponse(r=>r.url().endsWith('/api/visit'))
+  await page.goto('/guides/csv-commas-quotes-newlines?via=owner')
+  expect((await visit).ok()).toBe(true)
+  await page.locator('.catlink a.open').click()
+  await page.locator('#five').click()
+  const code=await page.locator('#status strong').innerText()
+  await page.locator('#code').fill(code)
+  const check=page.waitForResponse(r=>r.url().endsWith('/api/verify'))
+  await page.locator('#code').press('Enter')
+  expect((await check).ok()).toBe(true)
+  await expect.poll(async()=>journeys((await report(request)).events).some(v=>v.first.via==='owner'&&
+    v.rows.map(r=>r.action).join(',')==='page,page,start,high_five,verified')).toBe(true)
+  const stats=await report(request)
+  expect(JSON.stringify(stats.events)).not.toContain(code)
+  const hidden=await request.get('/api/admin/summary?owner=0',{headers:{Authorization:'Bearer '+process.env.AHF_TEST_TOKEN}})
+  expect((await hidden.json()).events.some((r:any)=>r.via==='owner')).toBe(false)
+  const h={Origin:origin}
+  expect((await request.put('/api/visit',{headers:h,data:{page:randomUUID(),visit:randomUUID(),flags:1,span:0,first:null,provider:'openai'}})).status()).toBe(400)
+  expect((await request.post('/api/admin/refresh?source=gpt',{headers:h})).status()).toBe(401)
+  const dnt=await request.get('/?via=owner',{headers:{DNT:'1'}})
+  expect(await dnt.text()).not.toContain('ahf-page')
+})
 test('rate limit enforces 429 with Retry-After',async({request})=>{
   const responses=await Promise.all(Array.from({length:34},()=>post(request,'verify',{code:'invalid'})))
   expect(responses.some(r=>r.status()===429&&r.headers()['retry-after']==='60')).toBe(true)
@@ -481,7 +520,7 @@ test('local D1 retains recent actions after cleanup and runtime restart',async()
   const first=await getPlatformProxy<{DB:D1Database}>(config)
   try {
     const db=first.env.DB
-    for(const stmt of ['0001_init','0002_playground'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
+    for(const stmt of ['0001_init','0002_playground','0003_visits'].map(name=>readFileSync('migrations/'+name+'.sql','utf8')).join('\n').split(';').filter(s=>s.trim())) {
       await db.prepare(stmt.trim()).run()
     }
     const now=Date.now()

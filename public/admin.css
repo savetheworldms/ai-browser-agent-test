@@ -28,3 +28,20 @@ td,th{padding:13px 10px;border-bottom:1px solid #eeebf7}
 th{position:sticky;top:0;background:#f8f6ff}
 summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
 @media(max-width:680px){header,.dashboard{padding:16px}.dashboard .panel{padding:20px}h1{font-size:24px}.metrics div{min-width:90px}.metrics b{font-size:26px}#login{padding:24px}}
+.classes {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:18px 0}
+.classes button {display:flex;flex-direction:column;justify-content:space-between;text-align:left;background:#f8f6ff;
+  color:var(--ink);border:1px solid #e6dff6;box-shadow:none;padding:14px;min-height:98px;font-size:13px;
+  line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.classes b{font-size:28px;color:var(--purple)}
+.classes button[data-kind=agent_verified] {background:#e5f7ef;border-color:#bce9d7}
+.classes button[data-kind=agent_verified] b {color:#116544}
+.classes button:hover,.classes button[aria-pressed=true]{border-color:#6844b8;outline:1px solid #6844b8}
+#routes{max-height:590px;overflow:auto}
+#routes details{padding:14px 0;border-top:1px solid var(--line)}
+#routes summary{margin:0;line-height:1.6;font-size:14px}
+#routes summary small{display:block;color:var(--muted);font-size:13px;font-weight:450;margin:4px 0 0 18px;overflow-wrap:anywhere}
+#routes .scroll {margin:12px 0}
+#routes td:nth-child(3){white-space:normal;overflow-wrap:anywhere;min-width:175px}
+#routes td:last-child{white-space:normal;min-width:180px}
+#routes h3{font-size:15px}
+@media(max-width:680px){.classes{grid-template-columns:repeat(2,minmax(0,1fr))}.classes button{min-height:86px}.tools,label{max-width:100%}}

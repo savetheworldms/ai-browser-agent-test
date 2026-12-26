@@ -30,7 +30,7 @@ ${content}
 ${local?'<p class="local">Local preview. Only a browser with access to this Mac can open the link.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}Copy again</button></dialog>
 <footer><span>Agent High Five</span><a href="${link}">High five the cat</a><a href="/privacy">Privacy</a></footer>`,
-  `<link rel="canonical" href="${origin}${task?path(task):'/playground'}"><meta name="description" content="${description}"><link rel="stylesheet" href="/play.css"><script defer src="/assets/play.js?v=3"></script>`)
+  `<link rel="canonical" href="${origin}${task?path(task):'/playground'}"><meta name="description" content="${description}"><link rel="stylesheet" href="/play.css"><script defer src="/assets/play.js?v=4"></script>`)
 }
 export function playground(day:string,origin:string,local:boolean,via:Entry) {
   const tag=from(via)

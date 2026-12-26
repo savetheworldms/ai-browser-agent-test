@@ -1,0 +1,62 @@
+import {bad,keys,pick,uuid,json} from './http'
+import {entries,flags,type Entry} from './model'
+import {identify,type Signal} from './source'
+
+const lifetime=30*60000
+export function referral(raw:string|null) {
+  if(!raw) return 'none'
+  try {
+    const host=new URL(raw).hostname
+    const names=['github.com','google.com','bing.com','yandex.ru','duckduckgo.com','chatgpt.com',
+      'claude.ai','perplexity.ai','gemini.google.com','reddit.com','linkedin.com','x.com','t.co','t.me']
+    return names.reverse().find(n=>host===n||host.endsWith('.'+n))??'other'
+  } catch {return 'other'}
+}
+function optedOut(req:Request) {
+  return req.headers.get('Sec-GPC')==='1'||req.headers.get('DNT')==='1'
+}
+function visitOf(req:Request,fallback:string) {
+  try {return uuid(req.headers.get('X-Ahf-Visit'))} catch {return fallback}
+}
+
+export async function record(db:D1Database,req:Request,ip:string|undefined,at:number,
+    action:string,resource:string,via?:Entry,signal?:Signal,channel='') {
+  if(optedOut(req)) return
+  try {
+    const s=signal??await identify(db,req,ip)
+    const id=crypto.randomUUID()
+    const source=via??pick(req.headers.get('X-Ahf-Via')??'',entries,'unmarked')
+    const country=ip?String(req.cf?.country??''):''
+    await db.prepare(`INSERT INTO visit_events
+      (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,channel)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(id,visitOf(req,id),at,source,req.method==='GET'?referral(req.headers.get('Referer')):'none',
+        /^[A-Z]{2}$/.test(country)?country:'',resource,action,s.kind,s.provider,s.service,s.evidence,channel).run()
+    return id
+  } catch { /* Analytics must not prevent a receipt, check, or page load. */ }
+}
+export async function pageEvent(res:Response,db:D1Database,req:Request,ip:string|undefined,at:number,
+    resource:string,via:Entry,s:Signal) {
+  if(req.method!=='GET'||!res.ok||optedOut(req)) return res
+  const html=res.headers.get('Content-Type')?.startsWith('text/html')
+  const id=await record(db,req,ip,at,html?'page':'file',resource,via,s)
+  if(!html||!id) return res
+  const body=(await res.text()).replace('<head>',`<head><meta name="ahf-page" content="${id}">`)
+  return new Response(body,{status:res.status,headers:res.headers})
+}
+
+export async function observe(db:D1Database,req:Request,body:Record<string,unknown>,now:number) {
+  keys(body,'page','visit','flags','first','span')
+  const page=uuid(body.page),visit=uuid(body.visit)
+  const {flags:bits,first,span}=body
+  if(typeof bits!=='number'||!Number.isInteger(bits)||bits<1||bits>1023||!(bits&flags.js)||
+    typeof span!=='number'||!Number.isInteger(span)||span<0||span>lifetime||
+    (first!==null&&(typeof first!=='number'||!Number.isInteger(first)||first<0||first>span))) bad()
+  if(!optedOut(req)) {
+    // The browser can only enrich a fresh page and cannot change its server evidence or move it twice.
+    await db.prepare(`UPDATE visit_events SET visit=?,flags=flags|?,first_input=coalesce(first_input,?),span=max(span,?)
+      WHERE id=? AND (visit=id OR visit=?) AND action='page' AND at>=? AND at<=?`)
+      .bind(visit,bits,first,span,page,visit,now-lifetime,now).run()
+  }
+  return json({ok:true})
+}

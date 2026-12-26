@@ -1,16 +1,19 @@
+import './visit'
 const copy=document.getElementById('copy-question') as HTMLButtonElement
 const field=document.getElementById('question-text') as HTMLTextAreaElement
 const statusLine=document.getElementById('copied')!
-copy.hidden=false
-copy.onclick=async()=>{
-  try {
-    await navigator.clipboard.writeText(field.value)
-    statusLine.textContent='Copied the question and data link. The answer stays here.'
-  } catch {
-    ;(document.getElementById('question') as HTMLDetailsElement).open=true
-    field.focus()
-    field.select()
-    statusLine.textContent='Copy the selected text to share this task.'
+if(copy) {
+  copy.hidden=false
+  copy.onclick=async()=>{
+    try {
+      await navigator.clipboard.writeText(field.value)
+      statusLine.textContent='Copied the question and data link. The answer stays here.'
+    } catch {
+      ;(document.getElementById('question') as HTMLDetailsElement).open=true
+      field.focus()
+      field.select()
+      statusLine.textContent='Copy the selected text to share this task.'
+    }
   }
 }
 for(const button of document.querySelectorAll<HTMLButtonElement>('.copy-snippet')) {
