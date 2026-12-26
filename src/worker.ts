@@ -7,6 +7,7 @@ import {practicePage,practiceStart,practiceCheck,practiceSubmit,labPaths} from '
 import { content,json,Invalid,bad,readBody,keys,uuid,pick,freshCode } from './http'
 import { isGuideTag,channels, groups, HOUR, kinds, normalizeCode, TTL, vias, type Channel, type Via } from './model'
 import { cleanup, summarize } from './report'
+import {overview} from './overview'
 import {pageEvent,record,observe} from './visits'
 import { directories,identify, refreshDirectory,refreshScheduled,type Source } from './source'
 import { home, admin, privacy } from './pages'
@@ -67,6 +68,7 @@ async function handle(req:Request,env:Env,ctx?:ExecutionContext) {
       if(result) return result
     }
     if(path==='/admin') return content(head?null:admin(),'text/html',true)
+    if(path==='/api/overview'&&!head) return json(await overview(db,q,now))
     if(path==='/privacy') return content(head?null:privacy())
     if(!head&&(path==='/robots.txt'||path==='/sitemap.xml')) {
       await record(db,req,ip,now,'file',path,pick(q.get('via')??'',vias,'unmarked'))

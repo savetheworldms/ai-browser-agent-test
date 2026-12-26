@@ -38,6 +38,11 @@ export type VisitEvent={
   visit:number;at:number;via:Entry;ref:string;country:string;resource:string;action:string;kind:Kind
   provider:string;service:string;evidence:string;channel:string;flags:number;first_input:number|null;span:number
 }
+export interface Overview {
+  at:number;days:number;visits:number;events:number;agents:number;possible:number
+  crawlers:number;fetchers:number;humans:number;automation:number;unknown:number
+  starts:number;fives:number;checked:number;confirmed:number;solved:number;scored:number
+}
 export interface Report {
   directories:{provider:string;expires:number}[]
   events:VisitEvent[]

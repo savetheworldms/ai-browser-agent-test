@@ -565,3 +565,53 @@ describe('request groups, publication windows and resources',()=>{
     expect(result.eventCount).toBe(1)
   })
 })
+
+import {overview} from '../src/overview'
+test('anonymous totals are numeric only, match visit inference and exclude owner records',async()=>{
+  const {db,sql,add}=database()
+  add('A','github','ui','agent_verified',true)
+  add('B','prompt','webmcp','agent_hint',false)
+  add('C','owner','ui','agent_verified',true)
+  add('D','github',null,null,false)
+  add('E','github','ui','unknown',false,now-8*DAY)
+  const insert=sql.prepare(`INSERT INTO visit_events
+    (id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence,flags,channel,span,first_input)
+    VALUES(?,?,?,?, 'secret.example','CY','/private','page',?,'private',?,?,?,?,?,?)`)
+  const human=flags.js|flags.pointer|flags.scroll|flags.spaced
+  const samples:Partial<VisitEvent>[][]=[
+    [{kind:'agent_verified'},{evidence:'conflict'}],
+    [{kind:'agent_hint',service:'host'},{kind:'fetcher',service:'host'}],
+    [{kind:'crawler',service:'A'},{kind:'crawler',service:'B'}],
+    [{kind:'crawler',evidence:'verified_ip'},{flags:flags.webdriver}],
+    [{kind:'fetcher',service:'A'},{channel:'webmcp'}],
+    [{kind:'agent_hint'}],[{flags:flags.invoked}],[{channel:'webmcp'}],
+    [{flags:human,span:3000,first_input:500}],[{flags:human,span:3000,first_input:null}],
+    [{flags:human|flags.webdriver,span:3000,first_input:100}],
+    [{evidence:'prefetch'}],[{evidence:'prefetch'},{}],[{kind:'automation_likely'}],[{}]
+  ]
+  let n=0
+  for(const [visit,rows] of samples.entries())for(const row of rows)
+    insert.run(String(++n),String(visit),now-1000,'unmarked',row.kind??'unknown',row.service??'',row.evidence??'none',
+      row.flags??0,row.channel??'',row.span??0,row.first_input??null)
+  insert.run('owner','2',now-200,'owner','agent_verified','','none',0,'',0,null)
+  const data=await summarize(db,{...options,owner:false},now)
+  const labels=Object.values(data.assessments).map(a=>a.kind)
+  const count=(kind:string)=>labels.filter(label=>label===kind).length
+  const q=new URLSearchParams()
+  const actual=await overview(db,q,now)
+  expect(actual).toEqual({at:now,days:7,events:n,visits:samples.length,agents:count('agent_verified'),
+    possible:count('agent_hint'),crawlers:count('crawler'),fetchers:count('fetcher'),automation:count('automation_likely'),
+    humans:count('human_likely'),unknown:count('unknown'),starts:3,fives:2,checked:1,confirmed:1,solved:0,scored:0})
+  expect((await overview(db,new URLSearchParams('days=14'),now)).fives).toBe(3)
+  expect((await statistics(db,now)).highFives).toBeNull()
+  sql.exec('DELETE FROM visit_events')
+  expect(await overview(db,q,now+1000)).toEqual(actual)
+  expect(await overview(db,q,now+300000)).toMatchObject({visits:0,events:0,agents:0,unknown:0})
+})
+test('anonymous counts include events beyond the 500-event owner page',async()=>{
+  const {db,sql}=database()
+  const insert=sql.prepare(`INSERT INTO visit_events(id,visit,at,via,ref,country,resource,action,kind,provider,service,evidence)
+    VALUES(?,?,?,'github','','','','page',?,'','','none')`)
+  for(let i=0;i<600;i++)insert.run(String(i),String(i%520),now-1000+i,i===0?'agent_verified':'unknown')
+  expect(await overview(db,new URLSearchParams('days=1'),now)).toMatchObject({events:600,visits:520,agents:1,unknown:519})
+})

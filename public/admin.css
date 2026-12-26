@@ -7,8 +7,11 @@ h1{font-size:30px;font-weight:800}h2{font-size:21px;font-weight:750}
 p,#time{color:var(--muted);font-size:14px;margin:9px 0}
 .dashboard{max-width:1220px;margin:auto;padding:20px 32px 64px}
 .panel{padding:26px;border:1px solid var(--line);border-radius:20px;background:white;margin:20px auto}
-#login{max-width:470px;display:grid;gap:14px;padding:36px;margin:9vh auto 0}
-#login h1{margin-bottom:20px}
+#login{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:20px;margin:0 auto 28px}
+#login input{flex:1;min-width:120px;border:1px solid #87809f}
+#owner-login{color:var(--purple);background:transparent;box-shadow:none;border:0;padding:5px}
+#owner-login:hover{text-decoration:underline}
+#error:empty{margin:0}
 #error{color:#ae3a3a;text-align:center}
 .line,.tools,.metrics,label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .line,.metrics{justify-content:space-between}
@@ -91,4 +94,56 @@ summary{cursor:pointer;font-weight:600;margin:18px 0 6px}
   #pulse-table td:nth-child(4):before{content:'Визиты · '}
   #pulse-table td:nth-child(5){text-align:right}
   #pulse-table td:nth-child(6){grid-column:1/-1;color:var(--muted)}
+}
+
+/* Open overview */
+#overview h1{font-size:clamp(28px,4vw,36px)}
+#overview select{background:#fff;border:1px solid #b5afc7;font-weight:600}
+#overview-status{min-height:21px}
+.scoreboard{display:flex;align-items:center;background:radial-gradient(circle at 88% 40%,#513883,#2b204a 40%);border-radius:22px;padding:24px 12px 24px 32px;margin:22px 0;color:#fff}
+.scoreboard .cat{width:24%;margin:0}
+.scoreboard .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:20px;flex:1;margin:0}
+.scoreboard .metrics div{min-width:0}
+.scoreboard .metrics b{font-size:clamp(32px,4.2vw,56px);color:white;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scoreboard .metrics div:nth-child(n+3) b{color:#ffdc81}
+.scoreboard .metrics span{display:block;color:#ede8ff;margin-top:8px;line-height:1.35;max-width:175px}
+.overview-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:20px}
+.overview-grid .panel{margin:0;min-width:0;display:flex;flex-direction:column}
+.overview-grid .panel p{margin:auto 0 0;padding-top:16px}
+#overview-visits{font-size:14px;color:var(--muted)}
+#overview-types,#overview-actions{margin-top:16px}
+#overview-types div,#overview-actions div{display:flex;align-items:center;gap:14px;min-height:39px;font-size:14px}
+#overview-types span{width:185px}
+#overview-types b,#overview-actions b{min-width:32px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums}
+#overview-actions div{justify-content:space-between;min-height:45px;border-bottom:1px solid #f1eef7}
+#overview-actions div:last-child{border:0}
+#overview-types progress{flex:1;min-width:20px;width:30px;height:9px;appearance:none;border:0;border-radius:6px;overflow:hidden;background:#eeeaf9;accent-color:var(--purple)}
+#overview-types progress::-webkit-progress-bar{background:#eeeaf9}
+#overview-types progress::-webkit-progress-value{background:var(--purple);border-radius:6px}
+#overview-types progress::-moz-progress-bar{background:var(--purple);border-radius:6px}
+#overview-types div:first-child progress::-webkit-progress-value{background:#169476}
+#overview-types div:last-child progress::-webkit-progress-value{background:#a49abb}
+.overview-note{display:flex;align-items:center;gap:10px;margin:20px 0}
+.overview-note svg{flex-shrink:0}
+@media(max-width:940px){
+  .overview-grid{grid-template-columns:1fr}
+  .scoreboard .metrics{grid-template-columns:1fr 1fr}
+  .scoreboard .cat{width:35%}
+}
+@media(max-width:680px){
+  #overview{position:relative}
+  #overview>.line{align-items:start;flex-direction:column;gap:18px}
+  #overview .line select{width:auto}
+  #overview .tools{gap:8px}
+  #overview .tools>*{padding:7px 10px}
+  #login label{width:100%}
+  #owner-login{font-size:13px;padding:0}
+  .scoreboard{padding:22px;margin:16px 0}
+  .scoreboard .cat{position:absolute;width:112px;right:0;top:-21px}
+  .scoreboard .metrics{font-size:13px;gap:18px 12px}
+  #overview-types div{gap:8px;font-size:13px}
+  #overview-types span{width:51%}
+  #overview-types b{min-width:20px}
+  .overview-grid{gap:16px}
+  .overview-note{align-items:flex-start}
 }

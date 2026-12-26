@@ -74,17 +74,37 @@ export function privacy() {
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
 <p>Giving a high five records a code, time, reported method, client category, provider if known and how we classified it. We briefly use browser headers and network addresses to limit requests and check whether an action came from a supported agent browser. Our application does not store raw IPs, browser headers, full referral URLs or conversations.</p>
 <h2>Playground</h2><p>We count requests for articles, example files and practice pages. Links can carry a short source label for a guide or its GitHub edition. These labels do not identify individual readers. A mission starts when you first edit or submit its form. We keep its random ID, date, task, entry category, start time, number of mistakes and completion details. The application checks your answers without saving the submitted values. Use only the fictional data shown. This tab can remember which missions you passed today.</p>
-<h2>Benchmark and public statistics</h2><p>The benchmark stores a random attempt ID, edition, source label, timing, a random beacon if requested, and pass or miss for each check. Submitted answers are graded without being retained. Results expire after 30 days. Anyone with a result link can see the score and checks. Do not share links you want to keep private. The observatory publishes seven complete UTC days of grouped counts, excluding marked owner tests. Small counts are suppressed. The observatory and its statistics endpoint do not add visit events.</p>
+<h2>Benchmark and public statistics</h2><p>The benchmark stores a random attempt ID, edition, source label, timing, a random beacon if requested, and pass or miss for each check. Submitted answers are graded without being retained. Results expire after 30 days. Anyone with a result link can see the score and checks. Do not share links you want to keep private. The observatory publishes seven complete UTC days of grouped counts, excluding marked owner tests. Small counts are suppressed there.</p>
+<p>The open dashboard shows site-wide counts for the last 1, 7, 14 or 30 days, including small totals. It shows visits by broad client type and counts of actions, excluding tests marked as owner activity. Individual activity histories, locations, referrals and codes stay out of this overview. Viewing either dashboard or its statistics endpoint does not add visit events.</p>
 <h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method, or the mission name and edition for a playground code. When you compare replies, your browser sends only the extracted LAB codes for verification. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
 <h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations, activity histories and page counts older than 30 days in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
 <a href="/">Back to the test</a></main>${footer}`)
 }
 export function admin() {
-  return shell('Панель владельца · Agent High Five',`<header>${brand}<button id="exit" hidden>Выйти</button></header>
+  return shell('Статистика · Agent High Five',`<header>${brand}<button id="owner-login" aria-controls="login" aria-expanded="false">Вход владельца</button><button id="exit" hidden>Выйти</button></header>
 <main class="dashboard">
-<form id="login" class="panel"><h1>Панель владельца</h1><label for="token">Секретный токен</label>
+<form id="login" class="panel" hidden><label for="token">Токен владельца</label>
 <input id="token" autocomplete="off" type="password" required><button class="primary">Войти</button></form>
 <p id="error" role="alert"></p>
+<div id="overview">
+<div class="line"><h1>Статистика</h1><div class="tools">
+<select id="overview-days" aria-label="Период статистики"><option value="1">За 24 часа</option><option value="7" selected>За 7 дней</option><option value="14">За 14 дней</option><option value="30">За 30 дней</option></select>
+<button id="overview-reload">Обновить</button></div></div>
+<p id="overview-status" role="status">Загружаем сводку…</p>
+<div id="overview-content" hidden>
+<section class="scoreboard" aria-label="Итоги за период">
+<div class="metrics" id="overview-totals"></div>${cat}
+</section>
+<div class="overview-grid">
+<section class="panel"><div class="line"><h2>Кто приходил</h2><span id="overview-visits"></span></div>
+<div id="overview-types"></div>
+<p>Один посетитель может оставить несколько визитов. Возможного агента определяем по имени клиента или вызову WebMCP.</p></section>
+<section class="panel"><h2>Что делали</h2>
+<div id="overview-actions"></div>
+<p>Запуски и результаты считаем по времени начала теста. Для подтверждения агента проверяем источник самого действия.</p></section>
+</div></div>
+<p class="overview-note">${icon('shield')}<span>Сводка доступна всем. Тесты с меткой владельца исключены. Подробности визитов доступны владельцу после входа.</span></p>
+</div>
 <div id="data" hidden>
 <div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
 <div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option><option value="30">30 дней</option></select></label>
@@ -153,5 +173,5 @@ export function admin() {
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css?v=6"><script defer src="/assets/admin.js?v=7"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css?v=7"><script defer src="/assets/admin.js?v=8"></script>','ru')
 }

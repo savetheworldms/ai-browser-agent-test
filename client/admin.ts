@@ -1,6 +1,6 @@
 import {skills,countPassed} from '../src/bench-model'
 import {journeys,profiles,type Profile} from '../src/journeys'
-import { loadBits, type Publication, flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
+import { loadBits, type Publication, flags,guideIds,guideFiles,type VisitEvent,vias,sourceLabel,HOUR, type Kind, type Report, type Via, type Overview } from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const value=(id:string)=>el<HTMLSelectElement>(id).value
@@ -97,6 +97,66 @@ function render(data:Report) {
   table('visits',['Клиент','Последний запрос UTC','За текущий час'],Array.from(last,([k,v])=>[labels[k],stamp(v.time),v.n]))
   table('hours',['Час UTC','Клиент','Запросы'],pages.map(r=>[stamp(r.hour_utc).slice(0,16)+(r.hour_utc===data.hour?' · текущий':''),labels[r.request_class],r.n]))
 }
+function showOverview(r:Overview) {
+  metrics('overview-totals',{'Визитов':fmt(r.visits),'Визитов подтверждённых агентов':fmt(r.agents),
+    'Дали пять коту':fmt(r.fives),'Из них подтверждённые агенты':fmt(r.confirmed)})
+  text('overview-visits','Всего · '+fmt(r.visits))
+  const groups:[string,number][]=[
+    ['Подтверждённые агенты',r.agents],['Возможные агенты',r.possible],['Вероятно люди',r.humans],
+    ['Краулеры',r.crawlers],['Загрузчики',r.fetchers],['Автоматизация',r.automation],['Мало данных',r.unknown]]
+  el('overview-types').replaceChildren(...groups.map(([label,count])=>{
+    const row=document.createElement('div')
+    const bar=document.createElement('progress')
+    bar.max=r.visits||1
+    bar.value=count
+    bar.setAttribute('aria-hidden','true')
+    row.append(node('span',label),bar,node('b',fmt(count)))
+    return row
+  }))
+  const actions:Record<string,number>={'Записано событий':r.events,'Запусков теста с котом':r.starts,
+    'Хай-файвов':r.fives,'Проверенных кодов':r.checked,'Решённых заданий в тренажёре':r.solved,'Завершённых бенчмарков':r.scored}
+  el('overview-actions').replaceChildren(...Object.entries(actions).map(([label,count])=>{
+    const row=document.createElement('div')
+    row.append(node('span',label),node('b',fmt(count)))
+    return row
+  }))
+  text('overview-status','Данные на '+new Date(r.at).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})+' по местному времени. Сводка обновляется раз в 5 минут.')
+  el('overview-content').hidden=false
+}
+let loading:AbortController|undefined,loadedAt=0
+async function loadOverview() {
+  if(el('overview').hidden)return
+  loading?.abort()
+  const controller=loading=new AbortController()
+  const button=el<HTMLButtonElement>('overview-reload')
+  button.disabled=true
+  text('overview-status','Загружаем сводку…')
+  try {
+    const res=await fetch('/api/overview?days='+value('overview-days'),{credentials:'omit',signal:controller.signal})
+    if(!res.ok) throw Error()
+    const data:Overview=await res.json()
+    if(!controller.signal.aborted) {showOverview(data);loadedAt=Date.now()}
+  } catch {
+    if(!controller.signal.aborted) text('overview-status','Не удалось загрузить сводку. '+(el('overview-content').hidden?'Нажмите «Обновить», чтобы попробовать снова.':'Показаны данные последней успешной загрузки.'))
+  } finally {if(loading===controller){button.disabled=false;loading=undefined}}
+}
+el('overview-days').onchange=()=>{
+  el('overview-content').hidden=true
+  void loadOverview()
+}
+el('overview-reload').onclick=loadOverview
+addEventListener('pageshow',()=>void loadOverview())
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden&&!loading&&Date.now()-loadedAt>=300000)void loadOverview()
+})
+setInterval(()=>{if(!document.hidden&&!loading) void loadOverview()},300000)
+function toggleLogin(open:boolean) {
+  el('login').hidden=!open
+  el('owner-login').setAttribute('aria-expanded',String(open))
+  el<HTMLInputElement>('token').value=''
+  if(open) el('token').focus()
+}
+el('owner-login').onclick=()=>toggleLogin(el('login').hidden)
 let eventPage=0,token='',current:AbortController|undefined
 function logout() {
   current?.abort()
@@ -112,10 +172,10 @@ function logout() {
   el<HTMLInputElement>('pub-date').value=''
   text('pub-status','')
   el('data').hidden=el('exit').hidden=true
-  el('login').hidden=false
+  el('owner-login').hidden=el('overview').hidden=false
+  toggleLogin(false)
   text('error','')
   for(const id of ['pulse-stats','pulse-table','pub-log','load-table','networks','reassessed','candidates','candidate-count','bench-metrics','bench-skills','bench-via','coverage','classes','route-total','routes','web-metrics','origins','signals','directory-list','time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
-  el('token').focus()
 }
 async function refresh() {
   if(!token) return
@@ -123,14 +183,17 @@ async function refresh() {
   const controller=current=new AbortController()
   const params=new URLSearchParams({page:String(eventPage),days:value('days'),via:value('via'),kind:value('kind'),channel:value('channel'),owner:checked('owner')?'1':'0'})
   try {
-    const response=await fetch('/api/admin/summary?'+params,{headers:{Authorization:'Bearer '+token},signal:controller.signal})
-    if(response.status===401) {logout();text('error','Проверьте токен и настройки сервера.');return}
+    const response=await fetch('/api/admin/summary?'+params,{headers:{Authorization:'Bearer '+token},redirect:'error',signal:controller.signal})
+    if(controller.signal.aborted)return
+    if(response.status===401) {logout();toggleLogin(true);text('error','Проверьте токен и настройки сервера.');return}
     if(response.status===429) {text('error','Слишком много попыток. Повторите через минуту.');return}
     if(!response.ok) throw Error()
     const result=await response.json() as Report
     if(controller.signal.aborted) return
     render(result)
-    el('login').hidden=true
+    loading?.abort()
+    toggleLogin(false)
+    el('owner-login').hidden=el('overview').hidden=true
     el('data').hidden=el('exit').hidden=false
     text('error','')
   } catch {
@@ -144,7 +207,7 @@ el('login').onsubmit=e=>{
   field.value=''
   void refresh()
 }
-el('exit').onclick=logout
+el('exit').onclick=()=>{logout();void loadOverview();el('owner-login').focus()}
 el('reload').onclick=refresh
 el('newer').onclick=()=>{eventPage=Math.max(0,eventPage-1);void refresh()}
 el('older').onclick=()=>{eventPage++;void refresh()}
