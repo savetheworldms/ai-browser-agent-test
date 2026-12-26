@@ -8,7 +8,7 @@ import { directories,identify, refreshDirectory,refreshScheduled,type Source } f
 import { home, admin, privacy } from './pages'
 
 interface Env {
-  ASSETS:Fetcher; DB:D1Database; ADMIN_TOKEN?:string; MODE:string; PUBLIC_ORIGIN:string
+  GOOGLE_SITE_VERIFICATION?:string; ASSETS:Fetcher; DB:D1Database; ADMIN_TOKEN?:string; MODE:string; PUBLIC_ORIGIN:string
   OBSERVATION_START_UTC:string; EXCLUDE_WINDOWS_UTC:string
   BEACONS:RateLimit; STARTS:RateLimit; CHECKS:RateLimit; ACTIONS:RateLimit; AUTH_FAIL:RateLimit; INVITES:RateLimit
 }
@@ -39,7 +39,7 @@ async function handle(req:Request,env:Env) {
   if(method==='GET'||method==='HEAD'||refresh) {
     const head=method==='HEAD'
     if(path==='/') {
-      const response=content(head?null:home(publicOrigin,local,q.get('via')==='owner'))
+      const response=content(head?null:home(publicOrigin,local,q.get('via')==='owner',local?'':env.GOOGLE_SITE_VERIFICATION))
       if(!head) {
         const via=pick<Via>(q.get('via')??'',vias,'unmarked')
         try {

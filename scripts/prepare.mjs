@@ -11,6 +11,11 @@ if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)||/^0[-0]+$/.test(i
 config.d1_databases[0].database_id=id
 vars.MODE='production'
 vars.PUBLIC_ORIGIN=origin
+const google=process.env.GOOGLE_SITE_VERIFICATION??prev?.vars.GOOGLE_SITE_VERIFICATION
+if(google){
+  if(!/^[A-Za-z0-9_-]{20,128}$/.test(google)) throw Error('Invalid Google verification tag')
+  vars.GOOGLE_SITE_VERIFICATION=google
+}
 vars.OBSERVATION_START_UTC=process.env.OBSERVATION_START_UTC??prev?.vars.OBSERVATION_START_UTC??''
 vars.EXCLUDE_WINDOWS_UTC=process.env.EXCLUDE_WINDOWS_UTC??prev?.vars.EXCLUDE_WINDOWS_UTC??'[]'
 function valid(value) {

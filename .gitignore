@@ -13,3 +13,4 @@ playwright-report/
 public/assets/
 .wrangler-test/
 wrangler.public.jsonc
+public/indexnow-*.txt

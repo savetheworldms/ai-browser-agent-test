@@ -18,7 +18,8 @@ export function shell(title:string,body:string,extra='',lang='en') {
 <title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=3">${extra}</head><body>${body}</body></html>`
 }
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
-export function home(origin:string,local:boolean,owner=false) {
+export function home(origin:string,local:boolean,owner=false,token='') {
+  const verify=/^[A-Za-z0-9_-]{20,128}$/.test(token)?`<meta name="google-site-verification" content="${token}">`:''
   return shell('AI Browser Agent Test — High Five a Cat',`
 <header>${owner?brand.replace('href="/"','href="/?via=owner"'):brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
 <main data-origin="${origin}" data-local="${local}">
@@ -59,7 +60,7 @@ ${cat}
 <p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
 ${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
-${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=6"></script>`)
+${footer}`,`${verify}<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=6"></script>`)
 }
 
 export function privacy() {
