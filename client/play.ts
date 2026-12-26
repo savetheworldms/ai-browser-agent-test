@@ -1,9 +1,9 @@
 import {compare} from './compare'
-import {tasks,taskNames,type Task,type PracticeReceipt} from '../src/model'
+import {isGuideTag,tasks,taskNames,type Task,type PracticeReceipt} from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const {day,via,task}=document.querySelector('main')!.dataset as {day:string;via:string;task:Task|''}
-const tag='?via='+(via==='owner'?'owner':'prompt')
+const tag='?via='+(via==='owner'||isGuideTag(via??'')?via:'prompt')
 const dialog=el<HTMLDialogElement>('instructions')
 const field=el<HTMLTextAreaElement>('prompt-text')
 async function copyPrompt() {

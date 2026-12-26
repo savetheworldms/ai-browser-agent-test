@@ -1,4 +1,4 @@
-import { HOUR, type Kind, type Report, type Via } from '../src/model'
+import { vias,sourceLabel,HOUR, type Kind, type Report, type Via } from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const value=(id:string)=>el<HTMLSelectElement>(id).value
@@ -7,7 +7,7 @@ const text=(id:string,s:string)=>{el(id).textContent=s}
 const stamp=(time:number)=>new Date(time).toISOString().slice(0,19).replace('T',' ')
 const fmt=(n:number)=>n.toLocaleString('ru-RU',{maximumFractionDigits:1})
 const rate=(n:number,d:number)=>d?fmt(100*n/d)+'%':'—'
-const sources:Record<Via,string>={github:'GitHub',prompt:'Промпт',unmarked:'Без метки',owner:'Владелец',playground:'Тренажёр'}
+const sources=Object.fromEntries(vias.map(t=>[t,sourceLabel(t)])) as Record<Via,string>
 const labels:Record<Kind,string>={unknown:'Неизвестный',agent_hint:'Возможный агент',agent_verified:'Подтверждён',crawler:'Поисковый робот',fetcher:'Загрузчик'}
 const buttons={ui:'Кнопка',webmcp:'WebMCP'}
 function node(tag:string,label:string|number) {
@@ -43,7 +43,7 @@ function render(data:Report) {
   const target=el('target')
   target.replaceChildren(node('div','Внешние действия с подтверждённым источником'),node('h2',summary+' из 10'),node('p',status))
   if(obs) target.append(node('p',stamp(obs.start)+' — '+stamp(obs.end)+' UTC · исключено '+fmt(data.excluded/60000)+' мин'))
-  target.append(node('p',(['github','prompt','unmarked','playground'] as Via[]).map(v=>sources[v]+' '+(goal.find(x=>x.via===v)?.n??0)).join('  ·  ')))
+  target.append(node('p',goal.map(row=>sources[row.via]+' '+row.n).join('  ·  ')))
   target.append(node('p',(data.directory?'Claude · UA + SAIL до '+stamp(data.directory)+' UTC.':'Проверка источника недоступна.')+' ChatGPT · только признак по заголовку.'))
   text('period',stamp(from)+' — '+stamp(at)+' UTC · по времени начала теста')
   metrics('funnel',{'Запущено':f.started,'Дали пять':f.completed,'Код проверили':f.verified,'В действие':rate(f.completed,f.started),'В проверку':rate(f.verified,f.completed)})
@@ -65,7 +65,10 @@ function render(data:Report) {
   metrics('lab-metrics',{'Запустили':totalBy('started'),'Решили':totalBy('finished'),'Доля решений':rate(totalBy('finished'),totalBy('started')),'Источник подтверждён':totalBy('agent'),'Код проверили':totalBy('verified')})
   table('lab-groups',['Задание','Вход','Старт','Решили','Сразу','Проверка кода','Подтв. агенты','Возможные'],groups.map(g=>[
     mission[g.task],entries[g.via],g.started,g.finished,g.first_try,g.verified,g.agent,g.hints]))
-  table('lab-traffic',['Ресурс','Клиент','Запросы'],traffic.map(t=>[t.resource,labels[t.request_class],t.n]))
+  table('guide-outcomes',['Метка ссылки на кота','Запросы HTML','Запуски','Дали пять','Проверили код','Подтв. агенты'],
+    data.articleLinks.map(row=>[sources[row.via],row.requests,row.started,row.finished,row.verified,row.agents]))
+  table('guide-traffic',['Ресурс','Клиент','Запросы'],traffic.filter(t=>t.resource.startsWith('/guides')).map(t=>[t.resource,labels[t.request_class],t.n]))
+  table('lab-traffic',['Ресурс','Клиент','Запросы'],traffic.filter(t=>!t.resource.startsWith('/guides')).map(t=>[t.resource,labels[t.request_class],t.n]))
   const last=new Map<Kind,{n:number;time:number}>()
   let total=0
   for(const row of pages) {
@@ -83,7 +86,7 @@ function logout() {
   el('data').hidden=el('exit').hidden=true
   el('login').hidden=false
   text('error','')
-  for(const id of ['time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic']) el(id).replaceChildren()
+  for(const id of ['time','target','period','funnel','invites','breakdown','feed','split','page-total','visits','hours','lab-metrics','lab-groups','lab-traffic','guide-outcomes','guide-traffic']) el(id).replaceChildren()
   el('token').focus()
 }
 async function refresh() {

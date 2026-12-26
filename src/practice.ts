@@ -1,3 +1,6 @@
+import {guidePaths,notes,pathOf} from './guide-content'
+import {guideResponse} from './guide-view'
+import {guideIds} from './model'
 import {bad, content, freshCode, json, keys, pick, uuid} from './http'
 import {csv,dailySet,edition,grade,question,taskDetails} from './missions'
 import {entries,HOUR,tasks,taskNames,TTL,type Task, type Entry, type PracticeReceipt} from './model'
@@ -5,7 +8,7 @@ import {identify} from './source'
 import {playground,exercise} from './play-view'
 
 export const labPaths=['/playground',...tasks.map(task=>'/playground/'+task)]
-const resources=[...labPaths,'/playground/tasks.json','/llms.txt','/playground/cargo.csv','/playground/cargo.json']
+const resources=[...labPaths,...guidePaths,'/playground/tasks.json','/llms.txt','/playground/cargo.csv','/playground/cargo.json']
 const catalog=(origin:string,day:string,via:Entry)=>({
   name:'Agent High Five browser playground',edition:day,refresh:'00:00 UTC',
   safety:'Fictional practice only. No account, payment or real-world booking. Loading data does not submit a task.',
@@ -29,6 +32,13 @@ function index(origin:string,via:Entry) {
 - [Browser agent playground](${origin}/playground${route}): Three daily practice tasks.
 ${tasks.map(t=>`- [${taskDetails[t].title}](${origin}/playground/${t}${route}): ${taskDetails[t].description}`).join('\n')}
 
+## Field notes
+
+- [Browser agent field notes](${origin}/guides${owner}): Four worked examples with fictional data, code and answers.
+${guideIds.map(id=>`- [${notes[id].title}](${origin}${pathOf(id)}.md${owner}): ${notes[id].summary}`).join('\n')}
+- [Guide catalog](${origin}/guides/index.json${owner}): Questions, source files and Markdown links.
+- [RSS](${origin}/guides/feed.xml${owner})
+
 ## Data
 
 - [Task catalog](${origin}/playground/tasks.json${owner}): Current goals and URLs, updated daily at 00:00 UTC.
@@ -39,7 +49,7 @@ ${tasks.map(t=>`- [${taskDetails[t].title}](${origin}/playground/${t}${route}): 
 `
 }
 
-export async function practicePage(req:Request,db:D1Database,origin:string,local:boolean,ip:string|undefined,now:number) {
+export async function practicePage(req:Request,db:D1Database,origin:string,local:boolean,ip:string|undefined,now:number,assets:Fetcher) {
   const {pathname:path,searchParams:q}=new URL(req.url)
   if(!resources.includes(path)) return null
   const head=req.method==='HEAD',day=edition(now)
@@ -52,6 +62,7 @@ export async function practicePage(req:Request,db:D1Database,origin:string,local
         .bind(Math.floor(now/HOUR)*HOUR,path,via,client.kind).run()
     } catch { /* Even if analytics are out of quota, datasets stay readable. */ }
   }
+  if(path.startsWith('/guides')) return guideResponse(path,req,via,origin,local,assets)
   if(path==='/llms.txt') return content(head?null:index(origin,via),'text/plain')
   if(path.endsWith('.csv')) {
     const response=content(head?null:csv(dailySet(day).rows),'text/csv')

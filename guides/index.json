@@ -1,0 +1,38 @@
+{
+  "name": "Browser agent field notes",
+  "fictional": true,
+  "guides": [
+    {
+      "title": "The cost of picking the first matching flight",
+      "question": "Each date is a separate search. Keep nonstop flights with at least min_seats seats and departure_utc strictly earlier than before_utc. Compare the first match in position order with the cheapest match. How many times does the first choice cost more, and by how many credits in total?",
+      "file": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/flight-options.csv",
+      "article": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/first-match-vs-cheapest-flight.md",
+      "web": "https://agent-high-five.m-sterlikov.workers.dev/guides/first-match-vs-cheapest-flight?via=github_fares",
+      "optional_browser_test": "https://agent-high-five.m-sterlikov.workers.dev/?via=github_fares"
+    },
+    {
+      "title": "A CSV with six lines and four records",
+      "question": "Parse the UTF-8 CSV without changing the IDs. Report the number of data records, then list the IDs and total kilograms for Luna, East. Return the note for 0012 and the two lines of the note for 0031.",
+      "file": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/quoted-fields.csv",
+      "article": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/csv-commas-quotes-newlines.md",
+      "web": "https://agent-high-five.m-sterlikov.workers.dev/guides/csv-commas-quotes-newlines?via=github_csv",
+      "optional_browser_test": "https://agent-high-five.m-sterlikov.workers.dev/?via=github_csv"
+    },
+    {
+      "title": "Which rows count when the same ID appears twice?",
+      "question": "Find the Ready parcels immediately before 10:00 UTC on 8 January 2026. Each event replaces the full state of one ID. Exclude events at the cutoff. Return the IDs, total kg and the reason each other ID was excluded.",
+      "file": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/parcel-events.json",
+      "article": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/latest-record-per-id.md",
+      "web": "https://agent-high-five.m-sterlikov.workers.dev/guides/latest-record-per-id?via=github_updates",
+      "optional_browser_test": "https://agent-high-five.m-sterlikov.workers.dev/?via=github_updates"
+    },
+    {
+      "title": "The form timed out. Did it go through?",
+      "question": "Read the submission log. Each operation is a separate request. A complete lookup with a receipt confirms that operation. Which operations are confirmed, which remain unresolved and how many distinct receipts exist?",
+      "file": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/submission-log.json",
+      "article": "https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/form-submission-timeout.md",
+      "web": "https://agent-high-five.m-sterlikov.workers.dev/guides/form-submission-timeout?via=github_retry",
+      "optional_browser_test": "https://agent-high-five.m-sterlikov.workers.dev/?via=github_retry"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
+import {publishedPaths} from './guide-content'
 import {practicePage,practiceStart,practiceCheck,practiceSubmit,labPaths} from './practice'
 import { content,json,Invalid,bad,readBody,keys,uuid,pick,freshCode } from './http'
-import { channels, groups, HOUR, kinds, normalizeCode, TTL, vias, type Channel, type Via } from './model'
+import { isGuideTag,channels, groups, HOUR, kinds, normalizeCode, TTL, vias, type Channel, type Via } from './model'
 import { cleanup, summarize } from './report'
 import { identify, refreshDirectory } from './source'
 import { home, admin, privacy } from './pages'
@@ -42,14 +43,14 @@ async function handle(req:Request,env:Env) {
       }
       return content(head?null:home(publicOrigin,local,q.get('via')==='owner'))
     }
-    if(path==='/llms.txt'||path.startsWith('/playground')) {
-      const page=await practicePage(req,db,publicOrigin,local,ip,now)
+    if(path==='/llms.txt'||path.startsWith('/playground')||path.startsWith('/guides')) {
+      const page=await practicePage(req,db,publicOrigin,local,ip,now,env.ASSETS)
       if(page) return page
     }
     if(path==='/admin') return content(head?null:admin(),'text/html',true)
     if(path==='/privacy') return content(head?null:privacy())
     if(path==='/robots.txt') return content(head?null:`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nSitemap: ${publicOrigin}/sitemap.xml\n`,'text/plain')
-    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
+    if(path==='/sitemap.xml') return content(head?null:`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/',...labPaths,...publishedPaths].map(p=>`<url><loc>${publicOrigin}${p}</loc></url>`).join('')}</urlset>`,'application/xml')
     if(path==='/api/admin/summary'&&!head) {
       const token=env.ADMIN_TOKEN
       const auth=req.headers.get('Authorization')??''
@@ -101,7 +102,7 @@ async function handle(req:Request,env:Env) {
     const via=pick<Via>(body.via,vias,'unmarked')
     const group=pick(body.referrer_group,groups,'none')
     const invite=body.invitation===undefined?null:uuid(body.invitation)
-    if(invite && via!=='prompt') bad()
+    if(invite && via!=='prompt' && via!=='github' && !isGuideTag(via)) bad()
     const start=await identify(db,req.headers,ip)
     const [,state]=await db.batch<Row>([
       db.prepare(`INSERT OR IGNORE INTO runs(run_id,started_at,via,referrer_group,start_class,invitation)

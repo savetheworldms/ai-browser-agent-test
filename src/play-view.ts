@@ -1,4 +1,4 @@
-import {tasks,taskNames,type Task,type Entry} from './model'
+import {isGuideTag,tasks,taskNames,type Task,type Entry} from './model'
 import {dailySet,ports,question,services,taskDetails} from './missions'
 import {brand,icon,shell} from './pages'
 import {illustration} from './play-art'
@@ -11,7 +11,7 @@ const descriptions={
 const number=(task:Task)=>'0'+(tasks.indexOf(task)+1)
 const path=(task:Task)=>'/playground/'+task
 const from=(via:Entry)=>'?via='+(via==='unmarked'?'playground':via)
-const back=(via:Entry)=>'/?via='+(via==='owner'?'owner':'playground')
+const back=(via:Entry)=>'/?via='+(via==='owner'||isGuideTag(via)?via:'playground')
 const copy=(id:string,label:string)=>`<button type="button" class="copy-task" data-copy="${id}">${icon('copy')}${label}</button>`
 const dayLabel=(day:string)=>new Date(day+'T00:00:00Z').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})
 function frame(content:string,day:string,origin:string,local:boolean,via:Entry,task?:Task) {
@@ -30,7 +30,7 @@ ${content}
 ${local?'<p class="local">Local preview. Only a browser with access to this Mac can open the link.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}Copy again</button></dialog>
 <footer><span>Agent High Five</span><a href="${link}">High five the cat</a><a href="/privacy">Privacy</a></footer>`,
-  `<link rel="canonical" href="${origin}${task?path(task):'/playground'}"><meta name="description" content="${description}"><link rel="stylesheet" href="/play.css"><script defer src="/assets/play.js"></script>`)
+  `<link rel="canonical" href="${origin}${task?path(task):'/playground'}"><meta name="description" content="${description}"><link rel="stylesheet" href="/play.css"><script defer src="/assets/play.js?v=3"></script>`)
 }
 export function playground(day:string,origin:string,local:boolean,via:Entry) {
   const tag=from(via)
@@ -60,7 +60,7 @@ export function playground(day:string,origin:string,local:boolean,via:Entry) {
   </details>
   <section class="files"><h2>Sample data</h2>
     <a href="/playground/cargo.csv${tag}">Cargo CSV</a><a href="/playground/cargo.json${tag}">Cargo JSON</a>
-    <a href="/playground/tasks.json${tag}">Task catalog</a><a href="/llms.txt${tag}">llms.txt</a>
+    <a href="/playground/tasks.json${tag}">Task catalog</a><a href="/llms.txt${tag}">llms.txt</a><a href="/guides${tag}">Field notes</a>
   </section>`,day,origin,local,via)
 }
 const options=(values:string[])=>values.map(x=>`<option>${x}</option>`).join('')

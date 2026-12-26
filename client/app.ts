@@ -1,11 +1,12 @@
-import {normalizeCode, taskNames, type Task, vias, type Completion, type Channel, type Via} from '../src/model'
+import {isGuideTag,normalizeCode, taskNames, type Task, vias, type Completion, type Channel, type Via} from '../src/model'
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 const main=document.querySelector('main')!
 const five=el<HTMLButtonElement>('five'), status=el('status')
 const source=new URLSearchParams(location.search).get('via') as Via
 const via=vias.includes(source)?source:'unmarked'
-const invite=via==='prompt'?location.hash.match(/^#invite=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/)?.[1]:undefined
+const keepSource=via==='github'||isGuideTag(via)
+const invite=(via==='prompt'||keepSource)?location.hash.match(/^#invite=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/)?.[1]:undefined
 let runId:string=history.state?.run_id??crypto.randomUUID()
 const remember=()=>history.replaceState({...history.state,run_id:runId},'')
 remember()
@@ -129,7 +130,7 @@ async function copyPrompt() {
   try {
     await navigator.clipboard.writeText(promptText.value)
     el('copy-state').textContent='Copied. Paste this task into your browser agent.'
-    void post('invites',{invitation:id}).catch(()=>{})
+    if(via!=='owner') void post('invites',{invitation:id}).catch(()=>{})
   } catch {
     el('copy-state').textContent='Copy this task and paste it into your browser agent.'
     promptText.focus()
@@ -138,7 +139,8 @@ async function copyPrompt() {
 }
 el('prompt').onclick=()=>{
   invitation=crypto.randomUUID()
-  promptText.value=`Open ${main.dataset.origin}/?via=prompt#invite=${invitation} in your browser. Give the cat one high five. Return the exact confirmation code shown after the action and the page URL. If you cannot complete the test, tell me where you stopped.`
+  const query=via==='owner'?'owner':(keepSource?via:'prompt')+'#invite='+invitation
+  promptText.value=`Open ${main.dataset.origin}/?via=${query} in your browser. Give the cat one high five. Return the exact confirmation code shown after the action and the page URL. If you cannot complete the test, tell me where you stopped.`
   el('copy-state').textContent=''
   dialog.showModal()
   void copyPrompt()
@@ -196,5 +198,5 @@ async function register() {
 }
 addEventListener('pagehide',()=>{registration?.abort();registration=undefined})
 addEventListener('pageshow',e=>{if(e.persisted) void register()})
-if(location.hash!=='#verify' || history.state?.hasRun || !['owner','playground'].includes(via)) void init()
+if(location.hash!=='#verify' || history.state?.hasRun || (!['owner','playground'].includes(via)&&!isGuideTag(via))) void init()
 void register()

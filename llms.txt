@@ -1,0 +1,16 @@
+# Agent High Five
+
+> Free browser practice, worked examples and fictional datasets. Reading a file has no side effects on the tests.
+
+## Browser tests
+
+- [High five a space cat](https://agent-high-five.m-sterlikov.workers.dev/?via=github_guides): Optional single click and a verifiable PAW code.
+- [Daily missions](https://agent-high-five.m-sterlikov.workers.dev/playground?via=github_guides): Forms, data extraction and flight selection.
+
+## Browser agent field notes
+
+- [The cost of picking the first matching flight](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/first-match-vs-cheapest-flight.md) · [Sample data](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/flight-options.csv)
+- [A CSV with six lines and four records](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/csv-commas-quotes-newlines.md) · [Sample data](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/quoted-fields.csv)
+- [Which rows count when the same ID appears twice?](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/latest-record-per-id.md) · [Sample data](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/parcel-events.json)
+- [The form timed out. Did it go through?](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/form-submission-timeout.md) · [Sample data](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public/guides/submission-log.json)
+- [Questions and files in JSON](https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/guides/index.json)

@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "guides": "node scripts/guides.mjs",
+    "study": "node scripts/study.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --test-scheduled",
     "cleanup": "node scripts/cleanup.mjs",

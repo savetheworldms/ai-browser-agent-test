@@ -1,3 +1,4 @@
+import {guideTags,sourceLabel} from './model'
 import cat from './cat.svg'
 
 const paths = {
@@ -14,12 +15,12 @@ export function icon(name:keyof typeof paths) {
 export const brand='<a class="brand" href="/"><img src="/favicon.svg" height="38" width="38" alt="">Agent High Five</a>'
 export function shell(title:string,body:string,extra='',lang='en') {
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=2">${extra}</head><body>${body}</body></html>`
+<title>${title}</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css?v=3">${extra}</head><body>${body}</body></html>`
 }
 const footer=`<footer><span>Agent High Five</span><a href="/#how">How it works</a><a href="/privacy">Privacy</a></footer>`
 export function home(origin:string,local:boolean,owner=false) {
   return shell('AI Browser Agent Test — High Five a Cat',`
-<header>${brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
+<header>${brand}<nav><a href="#how">How it works</a><a class="lab-nav" href="/guides?via=${owner?'owner':'home'}">Field notes</a><a class="lab-nav" href="/playground?via=${owner?'owner':'home'}">Playground</a><a class="verify-link" href="#verify">${icon('shield')}Verify a code</a></nav></header>
 <main data-origin="${origin}" data-local="${local}">
 <section class="hero">
 <h1>Can your AI agent <br><span>high-five</span> a cat?</h1>
@@ -51,13 +52,14 @@ ${cat}
 <ol><li><b>Copy the prompt</b><p>Paste it into a browser agent. Opening this page alone never creates a code.</p></li>
 <li><b>Give a high five</b><p>Your agent presses the button or uses the WebMCP tool. The server records one action and issues a fresh code.</p></li>
 <li><b>Check the result</b><p>Enter the returned code here, even on another device. You’ll see the time and reported method of the action.</p></li></ol>
+<p class="note-link"><a href="/guides?via=${owner?'owner':'home'}">Explore four browser agent field notes ${icon('arrow')}</a></p>
 </section></main>
 <dialog id="instructions" aria-labelledby="dialog-title">
 <button class="close" aria-label="Close">${icon('close')}</button><h2 id="dialog-title">Test prompt</h2>
 <p id="copy-state" role="status"></p><textarea id="prompt-text" rows="6" readonly aria-label="Test prompt"></textarea>
 ${local?'<p class="local">Local test only. Your agent needs access to this computer’s local server. A cloud browser usually cannot reach it.</p>':''}
 <button class="primary" id="recopy">${icon('copy')}<span>Copy again</span></button></dialog>
-${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=2"></script>`)
+${footer}`,`<link rel="canonical" href="${origin}/"><meta name="description" content="Test your AI browser agent for free. Ask it to high-five a space cat and return a fresh confirmation code you can verify. No account required."><script defer src="/assets/app.js?v=3"></script>`)
 }
 
 export function privacy() {
@@ -66,7 +68,7 @@ export function privacy() {
 <h2>What happens during a test?</h2>
 <p>This tab keeps a random test ID in its navigation history. The server stores that ID, the start time, broad referral categories and client type. A copied prompt contains a random invitation ID that can link several tests to one invitation. There are no tracking cookies, permanent device IDs or advertising pixels.</p>
 <p>Giving a high five records a code, time, reported method, client category, provider if known and how we classified it. We briefly use browser headers and network addresses to limit requests and check whether an action came from a supported agent browser. Our application does not store raw IPs, browser headers, full referral URLs or conversations.</p>
-<h2>Playground</h2><p>We count requests for practice pages and sample files. A mission starts when you first edit or submit its form. We keep its random ID, date, task, entry category, start time, number of mistakes and completion details. The application checks your answers without saving the submitted values. Use only the fictional data shown. This tab can remember which missions you passed today.</p>
+<h2>Playground</h2><p>We count requests for articles, example files and practice pages. Links can carry a short source label for a guide or its GitHub edition. These labels do not identify individual readers. A mission starts when you first edit or submit its form. We keep its random ID, date, task, entry category, start time, number of mistakes and completion details. The application checks your answers without saving the submitted values. Use only the fictional data shown. This tab can remember which missions you passed today.</p>
 <h2>Who can see the result?</h2><p>Anyone with a valid code can see its time and reported method, or the mission name and edition for a playground code. When you compare replies, your browser sends only the extracted LAB codes for verification. We record when a code is first verified. The private dashboard shows activity and the last four characters of codes. An action does not identify a person or prove who pressed the button.</p>
 <h2>Retention</h2><p>Codes expire 30 days after the action. We delete expired test records, old invitations and page counts in a daily cleanup. Unfinished tests expire 30 days after they start. When hosted on Cloudflare, the provider also processes traffic to operate the service.</p>
 <a href="/">Back to the test</a></main>${footer}`)
@@ -80,7 +82,7 @@ export function admin() {
 <div id="data" hidden>
 <div class="line"><h1>Статистика тестов</h1><div class="tools"><span id="time"></span><button id="reload">Обновить</button></div></div>
 <div class="line toolbar"><label>Период<select id="days"><option value="1">24 часа</option><option value="7">7 дней</option><option value="14">14 дней</option></select></label>
-<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option><option value="owner">Владелец</option></select></label>
+<label>Вход<select id="via"><option value="">Все источники</option><option value="github">GitHub</option><option value="prompt">Промпт</option><option value="unmarked">Без метки</option><option value="playground">Тренажёр</option>${guideTags.map(t=>`<option value="${t}">${sourceLabel(t)}</option>`).join('')}<option value="owner">Владелец</option></select></label>
 <label><input type="checkbox" id="owner" checked> Свои тесты</label>
 <label><input type="checkbox" id="auto" checked> Каждые 15 с</label></div>
 <section class="panel target" id="target"></section>
@@ -92,8 +94,12 @@ export function admin() {
 <select id="channel" aria-label="Способ"><option value="">Оба способа</option><option value="ui">Кнопка</option><option value="webmcp">WebMCP</option></select></div></div>
 <p id="breakdown"></p><div class="scroll" id="feed"></div><details><summary>Разбивка действий</summary><div class="scroll" id="split"></div></details></section>
 <section class="panel"><h2>Кто заходил</h2><p id="page-total"></p><div class="scroll" id="visits"></div><details><summary>Запросы HTML по часам</summary><div id="hours" class="scroll"></div></details></section>
+<section class="panel"><h2>Статьи и переходы из GitHub</h2>
+<p>Запросы к страницам и файлам на нашем сайте считаются отдельно. В таблице ниже видны запуски теста с котом по меткам ссылок. Сами просмотры на GitHub нам неизвестны. Метку можно изменить.</p>
+<div class="scroll" id="guide-outcomes"></div>
+<details><summary>Чтение материалов на сайте</summary><div class="scroll" id="guide-traffic"></div></details></section>
 <section class="panel"><h2>Тренажёр агентов</h2><p>Отдельные задания за выбранный период. Запуск учитывается при вводе или отправке ответа. Метка входа не доказывает источник. Фильтр «Вход» относится к основному тесту.</p>
 <div id="lab-metrics" class="metrics"></div><div class="scroll" id="lab-groups"></div>
 <details><summary>Обращения к страницам и данным</summary><div class="scroll" id="lab-traffic"></div></details></section>
-</div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js?v=2"></script>','ru')
+</div></main>`,'<link rel="stylesheet" href="/admin.css"><script defer src="/assets/admin.js?v=3"></script>','ru')
 }

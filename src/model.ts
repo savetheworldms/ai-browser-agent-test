@@ -1,5 +1,17 @@
 export const HOUR = 3600000, DAY = 24 * HOUR, TTL = 30 * DAY
-export const vias = ['github','prompt','owner','unmarked','playground'] as const
+export const guideFiles={
+  guide_fares:{slug:'first-match-vs-cheapest-flight',file:'flight-options.csv',label:'Выбор рейса'},
+  guide_csv:{slug:'csv-commas-quotes-newlines',file:'quoted-fields.csv',label:'Чтение CSV'},
+  guide_updates:{slug:'latest-record-per-id',file:'parcel-events.json',label:'Обновления строк'},
+  guide_retry:{slug:'form-submission-timeout',file:'submission-log.json',label:'Повторная отправка'}
+} as const
+export type GuideId=keyof typeof guideFiles
+export const guideIds=Object.keys(guideFiles) as GuideId[]
+export type RepoGuideId=`github_${'fares'|'csv'|'updates'|'retry'}`
+export const repoTag=(id:GuideId)=>id.replace(/^guide_/,'github_') as RepoGuideId
+export const guideTags=['guides','github_guides',...guideIds,...guideIds.map(repoTag)] as const
+export const isGuideTag=(via:string)=>guideTags.some(t=>t===via)
+export const vias = ['github','prompt','owner','unmarked','playground',...guideTags] as const
 export const groups = ['github','search','ai','other','none'] as const
 export const channels = ['ui','webmcp'] as const
 export const kinds = ['unknown','crawler','fetcher','agent_hint','agent_verified'] as const
@@ -10,6 +22,7 @@ export interface Completion {ok: true; code: string; completed_at: string; chann
 export interface Observation {start: number; end: number; windows: [number,number][]}
 export interface Report {
   practice:PracticeReport
+  articleLinks:{via:Via;requests:number;started:number;finished:number;verified:number;agents:number}[]
   local: boolean; at: number; from: number; hour: number; directory: number|null
   observation: Observation|null; excluded: number; invalid: boolean
   goal: {via: Via; n: number}[]
@@ -37,4 +50,12 @@ export interface PracticeReceipt {
 export interface PracticeReport {
   groups:{task:Task;via:Entry;started:number;finished:number;verified:number;first_try:number;agent:number;hints:number}[]
   traffic:{resource:string;request_class:Kind;n:number}[]
+}
+
+export function sourceLabel(via:Via) {
+  const names:Partial<Record<Via,string>>={github:'GitHub · README',prompt:'Промпт',unmarked:'Без метки',
+    owner:'Владелец',playground:'Тренажёр',guides:'Сайт · Статьи',github_guides:'GitHub · Статьи'}
+  const id=guideIds.find(key=>via===key||via===repoTag(key))
+  if(id) return (via===id?'Сайт · ':'GitHub · ')+guideFiles[id].label
+  return names[via]??via
 }

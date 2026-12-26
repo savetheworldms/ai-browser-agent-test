@@ -1,4 +1,4 @@
-import { HOUR, DAY, TTL, type Report, type Observation } from './model'
+import { guideTags,HOUR, DAY, TTL, type Report, type Observation } from './model'
 
 function utc(input:unknown) {
   if(typeof input!=='string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d{1,3})?)?Z$/.test(input)
@@ -35,6 +35,8 @@ export async function summarize(db:D1Database, filters:{
   const params=[from,at,...(via?[via]:[])]
   const actions=base+' AND completed_at IS NOT NULL'+(kind?' AND action_class=?':'')+(channel?' AND channel=?':'')
   const actionParams=[...params,...[kind,channel].filter(Boolean)]
+  const labels=['github',...guideTags]
+  const slots=labels.map(()=>'(?)').join(',')
   const queries=[
     db.prepare(`SELECT count(*) started,count(completed_at) completed,count(first_verified_at) verified
       FROM runs WHERE ${base}`).bind(...params),
@@ -58,7 +60,17 @@ export async function summarize(db:D1Database, filters:{
       WHERE started_at>=? AND started_at<=? ${owner?'':"AND via!='owner'"} GROUP BY task,via`).bind(from,at),
     db.prepare(`SELECT resource,request_class,sum(count) n FROM practice_counts
       WHERE hour_utc>=? AND hour_utc<=? ${owner?'':"AND via!='owner'"} GROUP BY resource,request_class`)
-      .bind(Math.floor(from/HOUR)*HOUR,hour)
+      .bind(Math.floor(from/HOUR)*HOUR,hour),
+    db.prepare(`WITH sources(via) AS (VALUES ${slots}),
+      views AS (SELECT via,sum(count) n FROM page_counts
+        WHERE hour_utc>=? AND hour_utc<=? GROUP BY via),
+      actions AS (SELECT via,count(*) started,count(completed_at) finished,count(first_verified_at) verified,
+        sum(CASE WHEN action_class='agent_verified' THEN 1 ELSE 0 END) agents
+        FROM runs WHERE started_at>=? AND started_at<=? GROUP BY via)
+      SELECT s.via,coalesce(v.n,0) requests,coalesce(a.started,0) started,coalesce(a.finished,0) finished,
+        coalesce(a.verified,0) verified,coalesce(a.agents,0) agents
+        FROM sources s LEFT JOIN views v ON s.via=v.via LEFT JOIN actions a ON s.via=a.via`)
+      .bind(...labels,Math.floor(from/HOUR)*HOUR,hour,from,at)
   ]
   if(!local && obs && at>=obs.start) {
     const {start,end,windows}=obs
@@ -68,11 +80,11 @@ export async function summarize(db:D1Database, filters:{
       ${windows.map(()=>'AND (started_at<? OR started_at>=?) AND (completed_at<? OR completed_at>=?)').join(' ')}
       GROUP BY via`).bind(start,end,at,start,...windows.flatMap(([a,b])=>[a,b,a,b])))
   }
-  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,goal]=await db.batch<Record<string,unknown>>(queries)
+  const [funnel,breakdown,feed,pages,invites,directory,groups,traffic,articleLinks,goal]=await db.batch<Record<string,unknown>>(queries)
   return {local,at,from,hour,observation:obs,invalid,
     excluded:obs?.windows.reduce((sum,[a,b])=>sum+Math.max(0,Math.min(b,at)-a),0)??0,
     directory:local?null:directory.results[0]?.expires??null,
-    practice:{groups:groups.results,traffic:traffic.results},
+    practice:{groups:groups.results,traffic:traffic.results},articleLinks:articleLinks.results,
     funnel:funnel.results[0], breakdown:breakdown.results, feed:feed.results, pages:pages.results,
     invites:invites.results[0],goal:goal?.results??[]} as Report
 }

@@ -1,5 +1,7 @@
 # AI Browser Agent Test — High Five a Cat
 
+<a href="https://agent-high-five.m-sterlikov.workers.dev/?via=github"><img align="right" width="220" src="src/cat.svg" alt="High five the space cat"></a>
+
 Give a browser agent one small job. Ask it to high-five a space cat and bring back a fresh code that you can check on another device. No account, payment or model API key is required.
 
 <!-- live -->
@@ -9,6 +11,21 @@ Give a browser agent one small job. Ask it to high-five a space cat and bring ba
 <!-- end-live -->
 
 The expected result is a page address and a code with the prefix `PAW` and three groups of four characters. Choose **Verify a code** to see the timestamp and reported action method. The code only confirms that the server recorded an action. It cannot identify the operator or show how they discovered the site. It expires after 30 days.
+
+## Field notes and sample datasets
+
+[Read the guides on GitHub](guides/) · [Open the web edition](https://agent-high-five.m-sterlikov.workers.dev/guides?via=github_guides) · [Get the questions in JSON](guides/index.json)
+
+Can your agent find the right rows and explain its answer? Each guide includes a small experiment, a downloadable dataset and a worked solution. Give the agent the file and question first, then compare the evidence.
+
+| Worked example | Raw data in this repository |
+| --- | --- |
+| [What does the first matching flight cost?](guides/first-match-vs-cheapest-flight.md) Compare two selection rules across 365 simulated searches. | [2,190 flight options](public/guides/flight-options.csv) |
+| [Six lines, four CSV records](guides/csv-commas-quotes-newlines.md) Preserve quoted line breaks, commas and leading zeros. | [CSV edge cases](public/guides/quoted-fields.csv) |
+| [Which row wins when IDs repeat?](guides/latest-record-per-id.md) Reconcile updates across time zones at a strict cutoff. | [Parcel event history](public/guides/parcel-events.json) |
+| [The form timed out. Did it go through?](guides/form-submission-timeout.md) Separate confirmed results from unknown outcomes. | [Submission log](public/guides/submission-log.json) |
+
+Want a quick check that your browser agent can also act? [High five the cat](https://agent-high-five.m-sterlikov.workers.dev/?via=github_guides) and verify the returned PAW code. Reading the examples requires no actions on the site.
 
 ## Daily browser agent playground
 

@@ -188,3 +188,40 @@ describe('daily practice',()=>{
     sql.close()
   })
 })
+import {flightStudy} from '../src/study'
+import study from '../src/flight-study.json'
+import {guideFiles,guideIds,repoTag} from '../src/model'
+import {guideMarkdown,repositoryNotes} from '../src/guide-markdown'
+
+test('simulated flight study and public CSV reproduce all 365 lists',()=>{
+  const result=flightStudy()
+  expect(result.summary).toEqual(study)
+  expect(study).toMatchObject({options:2190,misses:237,total:33587,optimum:29048,extra:4539})
+  expect(result.csv).toBe(readFileSync('public/guides/flight-options.csv','utf8'))
+})
+test('GitHub articles match the shared source and carry distinct links to the cat',()=>{
+  const site='https://agent-high-five.m-sterlikov.workers.dev'
+  const raw='https://raw.githubusercontent.com/savetheworldms/ai-browser-agent-test/main/public'
+  const {index,catalog}=repositoryNotes(site,raw)
+  expect(readFileSync('guides/README.md','utf8')).toBe(index)
+  expect(JSON.parse(readFileSync('guides/index.json','utf8')).guides).toEqual(catalog)
+  for(const id of guideIds) {
+    const md=readFileSync('guides/'+guideFiles[id].slug+'.md','utf8')
+    expect(md).toEqual(guideMarkdown(id,site,'github',raw))
+    expect(md).toContain(site+'/?via='+repoTag(id))
+    expect(md).not.toContain('127.0.0.1')
+    expect(readFileSync('llms.txt','utf8')).toContain(guideFiles[id].file)
+  }
+})
+test('owner and web article visits stay separate from a GitHub article action',async()=>{
+  const {db,add,sql}=database()
+  add('G','github_csv','ui','agent_verified',true)
+  add('H','guide_csv',null,null,false)
+  add('O','owner','ui','agent_verified',true)
+  const report=await summarize(db,options,now)
+  expect(report.articleLinks.find(r=>r.via==='github_csv')).toMatchObject({started:1,finished:1,verified:1,agents:1})
+  expect(report.articleLinks.find(r=>r.via==='guide_csv')).toMatchObject({started:1,finished:0,agents:0})
+  expect(report.articleLinks.some(r=>r.via==='owner')).toBe(false)
+  expect(report.goal).toEqual([{via:'github_csv',n:1}])
+  sql.close()
+})
